@@ -65,8 +65,8 @@
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
 
-    .grid-form { display: grid; grid-template-columns: 1.6fr 0.65fr 0.95fr 0.8fr auto; gap: 7px; align-items: end; }
-    @media (max-width: 700px) { .grid-form { grid-template-columns: 1fr 1fr; } .grid-form .span-2 { grid-column: span 2; } }
+    .grid-form { display: grid; grid-template-columns: 1.5fr 0.65fr 0.95fr 0.72fr auto; gap: 6px; align-items: end; }
+    @media (max-width: 720px) { .grid-form { grid-template-columns: 1fr 1fr; } .grid-form .span-2 { grid-column: span 2; } }
 
     .week-mem-bar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 10px; }
     @media (max-width: 640px) { .week-mem-bar { grid-template-columns: repeat(4, 1fr); } }
@@ -75,21 +75,7 @@
     .mem-subj { font-size: 11px; font-weight: 800; }
     .mem-mins { font-size: 11px; color: var(--muted); font-weight: 700; }
 
-    .day-load-box {
-      border: 1px solid var(--border); border-radius: 11px; background: var(--surface-2);
-      padding: 8px 10px; margin-bottom: 10px;
-    }
-    .day-load-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-    .day-load-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-    @media (max-width: 720px) { .day-load-grid { grid-template-columns: repeat(4, 1fr); } }
-    .day-load-cell { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 6px; }
-    .day-load-subj { font-size: 11px; font-weight: 800; text-align: center; margin-bottom: 3px; }
-    .day-load-select { width: 100%; padding: 3px 4px !important; font-size: 11px !important; font-weight: 800; border-radius: 6px !important; text-align: center; }
-    .day-load-select.load-heavy { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-    .day-load-select.load-mid { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
-    .day-load-select.load-light { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
-
-    .task-list { display: flex; flex-direction: column; gap: 7px; max-height: 410px; overflow-y: auto; padding-right: 2px; }
+    .task-list { display: flex; flex-direction: column; gap: 7px; max-height: 440px; overflow-y: auto; padding-right: 2px; }
     .task-item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
     .task-item.done { opacity: 0.65; background: var(--surface-2); }
     .task-item.done .task-title { text-decoration: line-through; color: var(--muted); }
@@ -154,6 +140,7 @@
     .modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,0.45); display: none; align-items: center; justify-content: center; padding: 14px; }
     .modal-backdrop.open { display: flex; }
     .modal { width: 100%; max-width: 740px; max-height: 88vh; overflow-y: auto; background: var(--surface); border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(15,23,42,0.25); padding: 16px; }
+    .modal-sm { max-width: 480px; }
     .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .modal-title { font-size: 15px; font-weight: 800; margin: 0; }
     .preset-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
@@ -201,14 +188,6 @@
 
         <div class="muted" style="margin-bottom:4px;">1週間メモリ（直近7日の科目別分数・参考表示）</div>
         <div id="week-mem-bar" class="week-mem-bar"></div>
-
-        <div class="day-load-box" id="day-load-box">
-          <div class="day-load-head">
-            <span class="muted" style="font-weight:800; color:var(--text);">その日の科目別重さ（未指定は中）</span>
-            <button id="reset-day-load-btn" class="btn btn-sm" type="button">全部「中」に戻す</button>
-          </div>
-          <div id="day-load-grid" class="day-load-grid"></div>
-        </div>
 
         <div class="row" style="margin-bottom: 10px;">
           <div style="flex: 1; min-width: 145px;">
@@ -286,6 +265,46 @@
     </section>
   </main>
 
+  <div id="edit-task-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">工程を編集</h3>
+        <button class="btn btn-sm" data-close-modal="edit-task-modal" type="button">閉じる</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="edit-task-title">タイトル</label>
+        <input id="edit-task-title" type="text" />
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <div style="flex:1;"><label for="edit-task-mins">分</label><input id="edit-task-mins" type="number" min="5" max="360" step="5" /></div>
+        <div style="flex:1;">
+          <label for="edit-task-subject">教科</label>
+          <select id="edit-task-subject">
+            <option value="数学">数学</option><option value="数3">数3</option><option value="英語">英語</option><option value="物理">物理</option><option value="化学">化学</option><option value="国語">国語</option><option value="その他">その他</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:14px;">
+        <div style="flex:1;">
+          <label for="edit-task-group">区分</label>
+          <select id="edit-task-group">
+            <option value="自習">自習</option><option value="鉄緑">鉄緑</option><option value="学校">学校</option>
+          </select>
+        </div>
+        <div style="flex:1;">
+          <label for="edit-task-load">重さ</label>
+          <select id="edit-task-load">
+            <option value="heavy">重</option><option value="mid">中</option><option value="light">軽</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <button class="btn btn-sm" data-close-modal="edit-task-modal" type="button">キャンセル</button>
+        <button id="save-edit-task-btn" class="btn btn-primary btn-sm" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
   <div id="routine-modal" class="modal-backdrop" aria-hidden="true">
     <div class="modal">
       <div class="modal-header"><h3 class="modal-title">生活時間設定</h3><button class="btn btn-sm" data-close-modal="routine-modal" type="button">閉じる</button></div>
@@ -362,13 +381,12 @@
       const GROUP_SHORT = { 鉄緑: "鉄", 学校: "学", 自習: "自" };
 
       const normalizeLoad = (v) => (LOADS.includes(v) ? v : "mid");
-      const defaultDayLoads = () => Object.fromEntries(SUBJECTS.map((s) => [s, "mid"]));
 
       const DEFAULT_TEMPLATES = [
-        { id: "tpl-1", title: "4題解き直し", mins: 45, group: "自習", subject: "数学" },
-        { id: "tpl-2", title: "演習", mins: 50, group: "鉄緑", subject: "数3" },
-        { id: "tpl-3", title: "和訳・リスニング", mins: 40, group: "鉄緑", subject: "英語" },
-        { id: "tpl-4", title: "古文単語・ミニテスト復習", mins: 20, group: "学校", subject: "国語" }
+        { id: "tpl-1", title: "4題解き直し", mins: 45, group: "自習", subject: "数学", load: "heavy" },
+        { id: "tpl-2", title: "演習", mins: 50, group: "鉄緑", subject: "数3", load: "heavy" },
+        { id: "tpl-3", title: "和訳・リスニング", mins: 40, group: "鉄緑", subject: "英語", load: "heavy" },
+        { id: "tpl-4", title: "古文単語・ミニテスト復習", mins: 20, group: "学校", subject: "国語", load: "light" }
       ];
 
       const DEFAULT_ROUTINES = {
@@ -385,7 +403,7 @@
       let daysData = {}, weeklyMemory = {};
       let routines = structuredClone(DEFAULT_ROUTINES);
       let templates = structuredClone(DEFAULT_TEMPLATES);
-      let activeTab = "today", modalPreset = "weekday_no_juku", editingTemplateId = null;
+      let activeTab = "today", modalPreset = "weekday_no_juku", editingTemplateId = null, editingTaskId = null;
       let tplFilterGroup = "all", tplFilterSubject = "all", panelCollapsed = false, revision = 0;
 
       const getEl = (id) => document.getElementById(id);
@@ -426,7 +444,8 @@
         return list.filter((t)=>t && typeof t.title==="string" && t.title.trim()).map((t,i)=>({
           id:String(t.id||`tpl-${Date.now()}-${i}`), title:t.title.trim(), mins:Math.max(5,Number(t.mins)||30),
           group:["自習","鉄緑","学校"].includes(t.group)?t.group:"自習",
-          subject:SUBJECTS.includes(t.subject)?t.subject:"その他"
+          subject:SUBJECTS.includes(t.subject)?t.subject:"その他",
+          load:normalizeLoad(t.load)
         }));
       }
 
@@ -484,22 +503,9 @@
       function ensureDayState(key) {
         if (!daysData[key]) {
           const d = new Date(key+"T00:00:00").getDay();
-          daysData[key] = {
-            preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku",
-            orderMode:"cushion_blocks",
-            breakMins:10,
-            subjectLoads: defaultDayLoads(),
-            tasks:[],
-            schedule:[]
-          };
-        } else if (!daysData[key].subjectLoads || typeof daysData[key].subjectLoads !== "object") {
-          daysData[key].subjectLoads = defaultDayLoads();
+          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"cushion_blocks", breakMins:10, tasks:[], schedule:[] };
         }
         return daysData[key];
-      }
-
-      function getDaySubjectLoad(day, subj) {
-        return normalizeLoad(day?.subjectLoads?.[subj]);
       }
 
       function applySnapshotData(data) {
@@ -527,15 +533,17 @@
         if (!recovered) { storageMode = canUseLocalStorage()?"local+idb":"memory"; flushNow(); } else { if (storageMode==="loading") storageMode="recovered"; updateBadge(); }
       }
 
-      function groupAndOrderBlocks(tasks, day) {
+      function groupAndOrderBlocks(tasks) {
         const blocksMap = new Map();
         for (const t of tasks) {
           const subj = SUBJECTS.includes(t.subject) ? t.subject : "その他";
-          const load = getDaySubjectLoad(day, subj);
+          const load = normalizeLoad(t.load);
           if (!blocksMap.has(subj)) {
-            blocksMap.set(subj, { subject: subj, items: [], load });
+            blocksMap.set(subj, { subject: subj, items: [t], load });
           } else {
-            blocksMap.get(subj).items.push(t);
+            const blk = blocksMap.get(subj);
+            blk.items.push(t);
+            if (load === "heavy" || (load === "mid" && blk.load === "light")) blk.load = load;
           }
         }
         const pool = [...blocksMap.values()];
@@ -590,7 +598,7 @@
             const subj = SUBJECTS.includes(task.subject) ? task.subject : "その他";
             const dur = Math.max(5, Number(task.mins) || 30);
             if (t + dur > gEnd) break;
-            timeline.push({ id:`blk-${task.id}`, taskId:task.id, type:"task", title:task.title, group:task.group||"自習", subject:subj, start:t, end:t+dur, done:false });
+            timeline.push({ id:`blk-${task.id}`, taskId:task.id, type:"task", title:task.title, group:task.group||"自習", subject:subj, load:normalizeLoad(task.load), start:t, end:t+dur, done:false });
             t += dur; idx += 1;
 
             const sameSubjNext = keepBlocks && nextTask && (nextTask.subject === task.subject);
@@ -612,10 +620,10 @@
         day.orderMode = getEl("order-mode-select").value || "cushion_blocks";
 
         const pending = day.tasks.filter((t)=>!t.done);
-        const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending, day);
+        const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
         const overflow = rebuildTimelineFromTasks(day, taskOrder, true);
         scheduleSave(); render();
-        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "その日の重さ設定で並べました"));
+        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "重さバランスで並べました"));
       }
 
       function moveTaskInDay(taskId, dir) {
@@ -630,6 +638,19 @@
         scheduleSave(); render();
       }
 
+      function openEditTaskModal(taskId) {
+        const day = ensureDayState(getActiveKey());
+        const t = day.tasks.find((x) => x.id === taskId);
+        if (!t) return;
+        editingTaskId = t.id;
+        getEl("edit-task-title").value = t.title || "";
+        getEl("edit-task-mins").value = Number(t.mins) || 30;
+        getEl("edit-task-subject").value = SUBJECTS.includes(t.subject) ? t.subject : "その他";
+        getEl("edit-task-group").value = ["自習", "鉄緑", "学校"].includes(t.group) ? t.group : "自習";
+        getEl("edit-task-load").value = normalizeLoad(t.load);
+        openModal("edit-task-modal");
+      }
+
       function renderWeekMemory() {
         const totals = getWeeklyTotals(null);
         const minVal = Math.min(...SUBJECTS.map((s)=>totals[s]||0));
@@ -640,28 +661,13 @@
         }).join("");
       }
 
-      function renderDayLoadBar(day) {
-        getEl("day-load-grid").innerHTML = SUBJECTS.map((s) => {
-          const load = getDaySubjectLoad(day, s);
-          return `
-            <div class="day-load-cell">
-              <div class="day-load-subj">${s}</div>
-              <select class="day-load-select load-${load}" data-subj="${s}" aria-label="${s}の重さ">
-                <option value="heavy" ${load==="heavy"?"selected":""}>重</option>
-                <option value="mid" ${load==="mid"?"selected":""}>中</option>
-                <option value="light" ${load==="light"?"selected":""}>軽</option>
-              </select>
-            </div>`;
-        }).join("");
-      }
-
       function renderCalendar(day) {
         const gridEl = getEl("calendar-grid");
         const taskMap = new Map(day.tasks.map((t)=>[t.id, t]));
         const sched = (day.schedule||[]).map((b) => {
           if (!b.taskId) return b;
           const t = taskMap.get(b.taskId);
-          return t ? { ...b, done:!!t.done, group:t.group||b.group||"自習", subject:t.subject||b.subject||"その他" } : { ...b, done:false };
+          return t ? { ...b, title:t.title, done:!!t.done, group:t.group||b.group||"自習", subject:t.subject||b.subject||"その他", load:normalizeLoad(t.load) } : { ...b, done:false };
         });
         const routine = routines[day.preset] || DEFAULT_ROUTINES.weekday_no_juku;
         const startHour = Math.max(0, Math.floor(Math.min(toMins(routine.wake||"06:00"), 360)/60));
@@ -684,7 +690,7 @@
           } else {
             const subj = SUBJECTS.includes(b.subject)?b.subject:"その他";
             const grpShort = GROUP_SHORT[b.group]||"自";
-            const loadLabel = LOAD_LABEL[getDaySubjectLoad(day, subj)];
+            const loadLabel = LOAD_LABEL[normalizeLoad(b.load)];
             const tIdx = taskBlocks.findIndex((x)=>x.id===b.id);
             const prevSame = tIdx > 0 && taskBlocks[tIdx-1].subject === subj && taskBlocks[tIdx-1].end === b.start;
             const nextSame = tIdx >= 0 && tIdx < taskBlocks.length-1 && taskBlocks[tIdx+1].subject === subj && taskBlocks[tIdx+1].start === b.end;
@@ -699,6 +705,7 @@
                     <span class="ev-title">${escapeHtml(b.title)}</span>
                   </div>
                   <div class="ev-swap">
+                    <button type="button" class="ev-edit" title="編集">編</button>
                     <button type="button" class="ev-up" title="前へ">↑</button>
                     <button type="button" class="ev-dn" title="後へ">↓</button>
                   </div>
@@ -722,11 +729,10 @@
         getEl("order-mode-select").value = day.orderMode || "cushion_blocks";
         getEl("break-select").value = String(day.breakMins ?? 10);
         renderWeekMemory();
-        renderDayLoadBar(day);
 
         const listEl = getEl("task-list");
         listEl.innerHTML = day.tasks.length ? day.tasks.map((t) => {
-          const load = getDaySubjectLoad(day, t.subject);
+          const load = normalizeLoad(t.load);
           return `
           <div class="task-item ${t.done?"done":""}" data-id="${escapeHtml(t.id)}">
             <input class="task-check" type="checkbox" ${t.done?"checked":""} />
@@ -741,6 +747,7 @@
               </div>
             </div>
             <div class="move-btns">
+              <button class="btn btn-sm task-edit" type="button">編集</button>
               <button class="btn btn-sm task-up" type="button" title="前へ">↑</button>
               <button class="btn btn-sm task-dn" type="button" title="後へ">↓</button>
             </div>
@@ -760,11 +767,14 @@
       function getFilteredTemplates() { return templates.filter((t)=>(tplFilterGroup==="all"||t.group===tplFilterGroup)&&(tplFilterSubject==="all"||t.subject===tplFilterSubject)); }
       function renderTemplatesModal() {
         const list = getFilteredTemplates();
-        getEl("tpl-list").innerHTML = list.length ? list.map((t)=>`
+        getEl("tpl-list").innerHTML = list.length ? list.map((t)=>{
+          const load = normalizeLoad(t.load);
+          return `
           <div class="tpl-row" data-id="${escapeHtml(t.id)}">
-            <div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:13px;">${escapeHtml(t.title)}</div><div class="task-meta"><span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span><span class="pill">${escapeHtml(t.subject)}</span><span class="pill">${t.mins}分</span></div></div>
+            <div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:13px;">${escapeHtml(t.title)}</div><div class="task-meta"><span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span><span class="pill">${escapeHtml(t.subject)}</span><span class="pill">${LOAD_LABEL[load]}</span><span class="pill">${t.mins}分</span></div></div>
             <div class="row" style="gap:4px;"><button class="btn btn-sm btn-primary tpl-add-one" type="button">＋追加</button><button class="btn btn-sm tpl-edit" type="button">編集</button><button class="btn btn-sm btn-danger tpl-del" type="button">削除</button></div>
-          </div>`).join("") : `<div class="muted">該当する定番タスクはありません。</div>`;
+          </div>`;
+        }).join("") : `<div class="muted">該当する定番タスクはありません。</div>`;
       }
 
       const openModal = (id) => getEl(id).classList.add("open");
@@ -783,26 +793,32 @@
         getEl("break-select").addEventListener("change",(e)=>{ ensureDayState(getActiveKey()).breakMins=Number(e.target.value)||0; scheduleSave(); });
         getEl("generate-btn").addEventListener("click", generateSchedule);
 
-        getEl("day-load-grid").addEventListener("change", (e) => {
-          const sel = e.target.closest(".day-load-select"); if (!sel) return;
-          const day = ensureDayState(getActiveKey());
-          const subj = sel.dataset.subj;
-          day.subjectLoads[subj] = normalizeLoad(sel.value);
-          scheduleSave(); render();
-          showToast(`${subj}を「${LOAD_LABEL[day.subjectLoads[subj]]}」に設定`);
-        });
-        getEl("reset-day-load-btn").addEventListener("click", () => {
-          const day = ensureDayState(getActiveKey());
-          day.subjectLoads = defaultDayLoads();
-          scheduleSave(); render();
-          showToast("すべて「中」に戻しました");
-        });
-
         getEl("add-task-btn").addEventListener("click", () => {
           const title = getEl("task-title-input").value.trim(); if (!title) return;
           const subj = getEl("task-subject-input").value;
-          ensureDayState(getActiveKey()).tasks.push({ id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, title, mins:Math.max(5,Number(getEl("task-mins-input").value)||30), group:getEl("task-group-input").value, subject:subj, done:false });
+          ensureDayState(getActiveKey()).tasks.push({ id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, title, mins:Math.max(5,Number(getEl("task-mins-input").value)||30), group:getEl("task-group-input").value, subject:subj, load:"mid", done:false });
           getEl("task-title-input").value=""; scheduleSave(); render();
+        });
+
+        getEl("save-edit-task-btn").addEventListener("click", () => {
+          const title = getEl("edit-task-title").value.trim();
+          if (!title || !editingTaskId) return;
+          const day = ensureDayState(getActiveKey());
+          const t = day.tasks.find((x) => x.id === editingTaskId);
+          if (!t) return;
+          t.title = title;
+          t.mins = Math.max(5, Number(getEl("edit-task-mins").value) || 30);
+          t.subject = SUBJECTS.includes(getEl("edit-task-subject").value) ? getEl("edit-task-subject").value : "その他";
+          t.group = ["自習", "鉄緑", "学校"].includes(getEl("edit-task-group").value) ? getEl("edit-task-group").value : "自習";
+          t.load = normalizeLoad(getEl("edit-task-load").value);
+          if (day.schedule?.length) {
+            const pending = day.tasks.filter((x) => !x.done);
+            rebuildTimelineFromTasks(day, day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending), true);
+          }
+          editingTaskId = null;
+          closeModal("edit-task-modal");
+          scheduleSave(); render();
+          showToast("工程を更新しました");
         });
 
         getEl("carryover-btn").addEventListener("click", () => {
@@ -812,7 +828,7 @@
           const src = ensureDayState(srcKey), dst = ensureDayState(dstKey);
           const undone = src.tasks.filter((t)=>!t.done);
           if (!undone.length) { showToast("繰り越す未完了タスクがありません"); return; }
-          undone.forEach((t)=>dst.tasks.push({ ...t, id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, carried:true }));
+          undone.forEach((t)=>dst.tasks.push({ ...t, id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, load:normalizeLoad(t.load), carried:true }));
           scheduleSave(); render(); showToast(`${undone.length}件を繰り越しました`);
         });
 
@@ -823,13 +839,15 @@
         getEl("task-list").addEventListener("click",(e)=>{
           const row = e.target.closest(".task-item"); if(!row) return;
           const id = row.dataset.id;
-          if (e.target.classList.contains("task-up")) moveTaskInDay(id, -1);
+          if (e.target.classList.contains("task-edit")) openEditTaskModal(id);
+          else if (e.target.classList.contains("task-up")) moveTaskInDay(id, -1);
           else if (e.target.classList.contains("task-dn")) moveTaskInDay(id, 1);
           else if (e.target.classList.contains("del-task-btn")) { const d=ensureDayState(getActiveKey()); d.tasks=d.tasks.filter((x)=>x.id!==id); scheduleSave(); render(); }
         });
 
         getEl("calendar-grid").addEventListener("click",(e)=>{
           const blk = e.target.closest(".cal-event.task"); if(!blk||!blk.dataset.taskId) return;
+          if (e.target.classList.contains("ev-edit")) { e.stopPropagation(); openEditTaskModal(blk.dataset.taskId); return; }
           if (e.target.classList.contains("ev-up")) { e.stopPropagation(); moveTaskInDay(blk.dataset.taskId, -1); return; }
           if (e.target.classList.contains("ev-dn")) { e.stopPropagation(); moveTaskInDay(blk.dataset.taskId, 1); return; }
           const t = ensureDayState(getActiveKey()).tasks.find((x)=>x.id===blk.dataset.taskId);
@@ -846,16 +864,16 @@
           scheduleSave(); closeModal("routine-modal"); showToast("保存しました");
         });
 
-        const openTpl=()=>{ editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); renderTemplatesModal(); openModal("templates-modal"); };
+        const openTpl=()=>{ editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); getEl("tpl-load")?.value && (getEl("tpl-load").value="mid"); renderTemplatesModal(); openModal("templates-modal"); };
         getEl("open-templates-btn").addEventListener("click",openTpl); getEl("open-templates-btn-inline").addEventListener("click",openTpl);
         getEl("tpl-filter-group").addEventListener("change",(e)=>{ tplFilterGroup=e.target.value; renderTemplatesModal(); });
         getEl("tpl-filter-subject").addEventListener("change",(e)=>{ tplFilterSubject=e.target.value; renderTemplatesModal(); });
-        getEl("tpl-add-all-filtered").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); const l=getFilteredTemplates(); if(!l.length)return; l.forEach((t)=>d.tasks.push({id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,title:t.title,mins:t.mins,group:t.group,subject:t.subject,done:false})); scheduleSave(); render(); showToast(`${l.length}件追加`); });
-        getEl("tpl-save-btn").addEventListener("click",()=>{ const title=getEl("tpl-title").value.trim(); if(!title)return; const p={title,mins:Math.max(5,Number(getEl("tpl-mins").value)||30),group:getEl("tpl-group").value,subject:getEl("tpl-subject").value}; if(editingTemplateId){const i=templates.findIndex((t)=>t.id===editingTemplateId); if(i>=0)templates[i]={...templates[i],...p}; editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden");}else templates.push({id:`tpl-${Date.now()}`,...p}); getEl("tpl-title").value=""; scheduleSave(); renderTemplatesModal(); });
+        getEl("tpl-add-all-filtered").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); const l=getFilteredTemplates(); if(!l.length)return; l.forEach((t)=>d.tasks.push({id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,title:t.title,mins:t.mins,group:t.group,subject:t.subject,load:normalizeLoad(t.load),done:false})); scheduleSave(); render(); showToast(`${l.length}件追加`); });
+        getEl("tpl-save-btn").addEventListener("click",()=>{ const title=getEl("tpl-title").value.trim(); if(!title)return; const p={title,mins:Math.max(5,Number(getEl("tpl-mins").value)||30),group:getEl("tpl-group").value,subject:getEl("tpl-subject").value,load:"mid"}; if(editingTemplateId){const i=templates.findIndex((t)=>t.id===editingTemplateId); if(i>=0)templates[i]={...templates[i],...p}; editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden");}else templates.push({id:`tpl-${Date.now()}`,...p}); getEl("tpl-title").value=""; scheduleSave(); renderTemplatesModal(); });
         getEl("tpl-cancel-btn").addEventListener("click",()=>{ editingTemplateId=null; getEl("tpl-title").value=""; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); });
         getEl("tpl-list").addEventListener("click",(e)=>{
           const r=e.target.closest(".tpl-row"); if(!r)return; const tpl=templates.find((t)=>t.id===r.dataset.id); if(!tpl)return;
-          if(e.target.classList.contains("tpl-add-one")){ensureDayState(getActiveKey()).tasks.push({id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,title:tpl.title,mins:tpl.mins,group:tpl.group,subject:tpl.subject,done:false}); scheduleSave(); render(); showToast(`「${tpl.title}」を追加`);}
+          if(e.target.classList.contains("tpl-add-one")){ensureDayState(getActiveKey()).tasks.push({id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,title:tpl.title,mins:tpl.mins,group:tpl.group,subject:tpl.subject,load:normalizeLoad(tpl.load),done:false}); scheduleSave(); render(); showToast(`「${tpl.title}」を追加`);}
           else if(e.target.classList.contains("tpl-edit")){editingTemplateId=tpl.id; getEl("tpl-title").value=tpl.title; getEl("tpl-mins").value=tpl.mins; getEl("tpl-group").value=tpl.group; getEl("tpl-subject").value=tpl.subject; getEl("tpl-save-btn").textContent="更新"; getEl("tpl-cancel-btn").classList.remove("hidden");}
           else if(e.target.classList.contains("tpl-del")){templates=templates.filter((t)=>t.id!==tpl.id); scheduleSave(); renderTemplatesModal();}
         });
