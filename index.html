@@ -104,6 +104,8 @@
       overflow: hidden; display: flex; flex-direction: column; justify-content: center;
       border: 1px solid rgba(15,23,42,0.12); box-shadow: 0 2px 5px rgba(15,23,42,0.08); cursor: pointer; z-index: 2;
     }
+    .cal-event.block-cont { border-top-left-radius: 2px; border-top-right-radius: 2px; border-top: none; }
+    .cal-event.block-start { border-bottom-left-radius: 2px; border-bottom-right-radius: 2px; }
     .cal-event.fixed { background: #e2e8f0 !important; border-left: 5px solid #475569 !important; color: #1e293b !important; cursor: default; z-index: 1; }
     .cal-event.break { background: #dcfce7 !important; border: 1px dashed #16a34a !important; color: #166534 !important; cursor: default; padding: 0 8px; box-shadow: none; z-index: 1; }
 
@@ -496,7 +498,7 @@
           if (!blocksMap.has(subj)) blocksMap.set(subj, { subject: subj, items: [], heavy: HEAVY_SUBJECTS.has(subj) });
           blocksMap.get(subj).items.push(t);
         }
-        const pool = [...blocksMap.values()]; // 元の出現順を保持
+        const pool = [...blocksMap.values()];
         const orderedBlocks = [];
 
         while (pool.length > 0) {
@@ -516,7 +518,7 @@
         return orderedBlocks.flatMap((b) => b.items);
       }
 
-      function rebuildTimelineFromTasks(day, taskOrder) {
+      function rebuildTimelineFromTasks(day, taskOrder, keepBlocks = true) {
         const routine = routines[day.preset] || DEFAULT_ROUTINES.weekday_no_juku;
         const wake = toMins(routine.wake || "06:30");
         const sleep = toMins(routine.sleep || "23:30");
@@ -538,12 +540,15 @@
           let t = gStart;
           while (idx < taskOrder.length) {
             const task = taskOrder[idx];
+            const nextTask = taskOrder[idx + 1];
             const subj = SUBJECTS.includes(task.subject) ? task.subject : "その他";
             const dur = Math.max(5, Number(task.mins) || Number(subjectMins[subj]) || 30);
             if (t + dur > gEnd) break;
             timeline.push({ id:`blk-${task.id}`, taskId:task.id, type:"task", title:task.title, group:task.group||"自習", subject:subj, start:t, end:t+dur, done:false });
             t += dur; idx += 1;
-            if (breakMins > 0 && idx < taskOrder.length && t + breakMins <= gEnd) {
+
+            const sameSubjNext = keepBlocks && nextTask && (nextTask.subject === task.subject);
+            if (breakMins > 0 && idx < taskOrder.length && !sameSubjNext && t + breakMins <= gEnd) {
               timeline.push({ id:`brk-${t}`, type:"break", title:`休憩（${breakMins}分）`, start:t, end:t+breakMins, done:false });
               t += breakMins;
             }
@@ -562,7 +567,7 @@
 
         const pending = day.tasks.filter((t)=>!t.done);
         const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
-        const overflow = rebuildTimelineFromTasks(day, taskOrder);
+        const overflow = rebuildTimelineFromTasks(day, taskOrder, true);
         scheduleSave(); render();
         showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "科目塊を維持したまま調整しました"));
       }
@@ -575,7 +580,7 @@
         if (i < 0 || j < 0 || j >= day.tasks.length) return;
         [day.tasks[i], day.tasks[j]] = [day.tasks[j], day.tasks[i]];
         const pending = day.tasks.filter((t)=>!t.done);
-        if (day.schedule?.length) rebuildTimelineFromTasks(day, pending);
+        if (day.schedule?.length) rebuildTimelineFromTasks(day, pending, true);
         scheduleSave(); render();
       }
 
@@ -607,7 +612,9 @@
         hoursHtml += `</div>`;
 
         let eventsHtml = `<div class="cal-canvas" style="height:${Math.max(12,endHour-startHour)*HOUR_PX}px;">`;
-        for (const b of sched) {
+        const taskBlocks = sched.filter((b)=>b.type==="task");
+        for (let i = 0; i < sched.length; i++) {
+          const b = sched[i];
           const top = ((b.start-startMins)/60)*HOUR_PX;
           const height = Math.max(b.type==="break"?20:32, ((b.end-b.start)/60)*HOUR_PX);
           const timeRange = `(${fromMins(b.start)}〜${fromMins(b.end)})`;
@@ -616,8 +623,12 @@
           } else {
             const subj = SUBJECTS.includes(b.subject)?b.subject:"その他";
             const grpShort = GROUP_SHORT[b.group]||"自";
+            const tIdx = taskBlocks.findIndex((x)=>x.id===b.id);
+            const prevSame = tIdx > 0 && taskBlocks[tIdx-1].subject === subj && taskBlocks[tIdx-1].end === b.start;
+            const nextSame = tIdx >= 0 && tIdx < taskBlocks.length-1 && taskBlocks[tIdx+1].subject === subj && taskBlocks[tIdx+1].start === b.end;
+            const blockCls = `${prevSame?"block-cont":""} ${nextSame?"block-start":""}`.trim();
             eventsHtml += `
-              <div class="cal-event task subj-${subj} ${b.done?"done":""}" data-task-id="${escapeHtml(b.taskId||"")}" style="top:${top}px;height:${height}px;">
+              <div class="cal-event task subj-${subj} ${blockCls} ${b.done?"done":""}" data-task-id="${escapeHtml(b.taskId||"")}" style="top:${top}px;height:${height}px;">
                 <div class="ev-row">
                   <div class="ev-main">
                     <span class="ev-tag grp-${escapeHtml(b.group)}">${grpShort}</span>
