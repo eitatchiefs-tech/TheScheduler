@@ -65,8 +65,8 @@
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
 
-    .grid-form { display: grid; grid-template-columns: 1.6fr 0.65fr 0.85fr 0.75fr auto; gap: 7px; align-items: end; }
-    @media (max-width: 700px) { .grid-form { grid-template-columns: 1fr 1fr; } .grid-form .span-2 { grid-column: span 2; } }
+    .grid-form { display: grid; grid-template-columns: 1.5fr 0.65fr 0.95fr 0.8fr 0.72fr auto; gap: 6px; align-items: end; }
+    @media (max-width: 780px) { .grid-form { grid-template-columns: 1fr 1fr 1fr; } .grid-form .span-2 { grid-column: span 3; } }
 
     .week-mem-bar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 10px; }
     @media (max-width: 640px) { .week-mem-bar { grid-template-columns: repeat(4, 1fr); } }
@@ -82,16 +82,21 @@
     .task-check { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
     .task-main { flex: 1; min-width: 0; }
     .task-title { font-size: 13px; font-weight: 700; word-break: break-word; }
-    .task-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; font-size: 11px; }
+    .task-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; font-size: 11px; align-items: center; }
     .move-btns { display: flex; gap: 3px; flex-shrink: 0; }
+
+    .inline-load-select {
+      width: auto; padding: 1px 6px; font-size: 11px; font-weight: 800; border-radius: 999px;
+      cursor: pointer; border: 1px solid var(--border);
+    }
+    .inline-load-select.load-heavy { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .inline-load-select.load-mid { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
+    .inline-load-select.load-light { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
 
     .pill { padding: 2px 7px; border-radius: 999px; font-weight: 700; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
     .pill.grp-鉄緑 { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
     .pill.grp-学校 { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
     .pill.grp-自習 { background: #fff7ed; color: #9a3412; border-color: #fed7aa; }
-    .pill.load-heavy { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-    .pill.load-mid { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
-    .pill.load-light { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
 
     .legend { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; font-size: 11px; font-weight: 700; }
     .legend-item { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(15,23,42,0.12); }
@@ -218,27 +223,30 @@
           </div>
         </div>
 
-        <div class="grid-form" style="margin-bottom: 8px;">
+        <div class="grid-form" style="margin-bottom: 10px;">
           <div class="span-2"><label for="task-title-input">工程を追加</label><input id="task-title-input" type="text" placeholder="例：積分演習 / 英文法" /></div>
           <div><label for="task-mins-input">分</label><input id="task-mins-input" type="number" min="5" max="360" step="5" value="45" /></div>
           <div>
-            <label for="task-group-input">区分</label>
-            <select id="task-group-input"><option value="自習">自習</option><option value="鉄緑">鉄緑</option><option value="学校">学校</option></select>
+            <label for="task-subject-input">教科</label>
+            <select id="task-subject-input">
+              <option value="数学">数学</option><option value="数3">数3</option><option value="英語">英語</option><option value="物理">物理</option><option value="化学">化学</option><option value="国語">国語</option><option value="その他">その他</option>
+            </select>
+          </div>
+          <div>
+            <label for="task-load-input">重さ</label>
+            <select id="task-load-input">
+              <option value="mid" selected>中</option>
+              <option value="heavy">重</option>
+              <option value="light">軽</option>
+            </select>
           </div>
           <div><button id="add-task-btn" class="btn btn-primary" type="button">追加</button></div>
         </div>
 
         <div class="row" style="margin-bottom: 10px;">
           <div style="width: 115px;">
-            <select id="task-subject-input" aria-label="教科">
-              <option value="数学">数学</option><option value="数3">数3</option><option value="英語">英語</option><option value="物理">物理</option><option value="化学">化学</option><option value="国語">国語</option><option value="その他">その他</option>
-            </select>
-          </div>
-          <div style="width: 105px;">
-            <select id="task-load-input" aria-label="重さ">
-              <option value="mid" selected>中</option>
-              <option value="heavy">重</option>
-              <option value="light">軽</option>
+            <select id="task-group-input" aria-label="区分">
+              <option value="自習">自習</option><option value="鉄緑">鉄緑</option><option value="学校">学校</option>
             </select>
           </div>
           <button id="carryover-btn" class="btn btn-sm" type="button">未完了を繰越</button>
@@ -300,14 +308,12 @@
       <div class="grid-form" style="margin-bottom:8px;">
         <div class="span-2"><label for="tpl-title">タイトル</label><input id="tpl-title" type="text" placeholder="定番タスク名" /></div>
         <div><label for="tpl-mins">分</label><input id="tpl-mins" type="number" min="5" max="360" step="5" value="30" /></div>
-        <div><label for="tpl-group">区分</label><select id="tpl-group"><option value="自習">自習</option><option value="鉄緑">鉄緑</option><option value="学校">学校</option></select></div>
+        <div><label for="tpl-subject">教科</label><select id="tpl-subject"><option value="数学">数学</option><option value="数3">数3</option><option value="英語">英語</option><option value="物理">物理</option><option value="化学">化学</option><option value="国語">国語</option><option value="その他">その他</option></select></div>
+        <div><label for="tpl-load">重さ</label><select id="tpl-load"><option value="mid" selected>中</option><option value="heavy">重</option><option value="light">軽</option></select></div>
         <div class="row"><button id="tpl-save-btn" class="btn btn-primary btn-sm" type="button">登録</button><button id="tpl-cancel-btn" class="btn btn-sm hidden" type="button">取消</button></div>
       </div>
       <div class="row" style="margin-bottom:12px; justify-content:space-between;">
-        <div class="row" style="gap:8px;">
-          <div style="width:140px;"><label for="tpl-subject">教科</label><select id="tpl-subject"><option value="数学">数学</option><option value="数3">数3</option><option value="英語">英語</option><option value="物理">物理</option><option value="化学">化学</option><option value="国語">国語</option><option value="その他">その他</option></select></div>
-          <div style="width:110px;"><label for="tpl-load">重さ</label><select id="tpl-load"><option value="mid" selected>中</option><option value="heavy">重</option><option value="light">軽</option></select></div>
-        </div>
+        <div style="width:140px;"><label for="tpl-group">区分</label><select id="tpl-group"><option value="自習">自習</option><option value="鉄緑">鉄緑</option><option value="学校">学校</option></select></div>
         <button id="tpl-add-all-filtered" class="btn btn-sm" type="button">表示中を一括追加</button>
       </div>
       <div id="tpl-list"></div>
@@ -500,7 +506,6 @@
         if (!recovered) { storageMode = canUseLocalStorage()?"local+idb":"memory"; flushNow(); } else { if (storageMode==="loading") storageMode="recovered"; updateBadge(); }
       }
 
-      // 科目ごとの塊を維持しつつ、タスク個別の重さ（未指定は mid）で「重/中の続きに軽を挟む」
       function groupAndOrderBlocks(tasks) {
         const blocksMap = new Map();
         for (const t of tasks) {
@@ -511,7 +516,6 @@
           } else {
             const blk = blocksMap.get(subj);
             blk.items.push(t);
-            // 塊の重さは一番重いものに合わせる
             if (load === "heavy" || (load === "mid" && blk.load === "light")) blk.load = load;
           }
         }
@@ -592,7 +596,7 @@
         const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
         const overflow = rebuildTimelineFromTasks(day, taskOrder, true);
         scheduleSave(); render();
-        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "重中軽バランスで並べました"));
+        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "その日の重中軽バランスで並べました"));
       }
 
       function moveTaskInDay(taskId, dir) {
@@ -696,7 +700,11 @@
               <div class="task-meta">
                 <span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span>
                 <span class="pill">${escapeHtml(t.subject)}</span>
-                <span class="pill load-${load}">${LOAD_LABEL[load]}</span>
+                <select class="inline-load-select load-${load}" aria-label="重さ変更">
+                  <option value="heavy" ${load==="heavy"?"selected":""}>重</option>
+                  <option value="mid" ${load==="mid"?"selected":""}>中</option>
+                  <option value="light" ${load==="light"?"selected":""}>軽</option>
+                </select>
                 <span class="pill">${Number(t.mins)||30}分</span>
                 ${t.carried?`<span class="pill">繰越</span>`:""}
               </div>
@@ -725,7 +733,7 @@
           const load = normalizeLoad(t.load);
           return `
           <div class="tpl-row" data-id="${escapeHtml(t.id)}">
-            <div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:13px;">${escapeHtml(t.title)}</div><div class="task-meta"><span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span><span class="pill">${escapeHtml(t.subject)}</span><span class="pill load-${load}">${LOAD_LABEL[load]}</span><span class="pill">${t.mins}分</span></div></div>
+            <div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:13px;">${escapeHtml(t.title)}</div><div class="task-meta"><span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span><span class="pill">${escapeHtml(t.subject)}</span><span class="pill">${LOAD_LABEL[load]}</span><span class="pill">${t.mins}分</span></div></div>
             <div class="row" style="gap:4px;"><button class="btn btn-sm btn-primary tpl-add-one" type="button">＋追加</button><button class="btn btn-sm tpl-edit" type="button">編集</button><button class="btn btn-sm btn-danger tpl-del" type="button">削除</button></div>
           </div>`;
         }).join("") : `<div class="muted">該当する定番タスクはありません。</div>`;
@@ -769,7 +777,12 @@
         getEl("clear-done-btn").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); d.tasks=d.tasks.filter((t)=>!t.done); scheduleSave(); render(); });
         getEl("clear-day-btn").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); d.tasks=[]; d.schedule=[]; scheduleSave(); render(); });
 
-        getEl("task-list").addEventListener("change",(e)=>{ if(!e.target.classList.contains("task-check"))return; const t=ensureDayState(getActiveKey()).tasks.find((x)=>x.id===e.target.closest(".task-item").dataset.id); if(t){t.done=e.target.checked; scheduleSave(); render();} });
+        getEl("task-list").addEventListener("change",(e)=>{
+          const row = e.target.closest(".task-item"); if(!row) return;
+          const t = ensureDayState(getActiveKey()).tasks.find((x)=>x.id===row.dataset.id); if(!t) return;
+          if (e.target.classList.contains("task-check")) { t.done=e.target.checked; scheduleSave(); render(); }
+          else if (e.target.classList.contains("inline-load-select")) { t.load=normalizeLoad(e.target.value); scheduleSave(); render(); showToast(`重さを「${LOAD_LABEL[t.load]}」に変更`); }
+        });
         getEl("task-list").addEventListener("click",(e)=>{
           const row = e.target.closest(".task-item"); if(!row) return;
           const id = row.dataset.id;
