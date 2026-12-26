@@ -261,7 +261,7 @@
         </div>
 
         <div class="row" style="margin-bottom: 10px;">
-          <div style="flex: 1; min-width: 165px;">
+          <div style="flex: 1; min-width: 155px;">
             <label for="preset-select">その日のパターン</label>
             <select id="preset-select">
               <option value="weekday_no_juku">平日（塾なし）</option>
@@ -272,17 +272,24 @@
               <option value="sunday_event">日曜（予定あり）</option>
             </select>
           </div>
-          <div style="width: 105px;">
+          <div style="width: 135px;">
+            <label for="order-mode-select">組み方</label>
+            <select id="order-mode-select">
+              <option value="balanced">科目バランス優先</option>
+              <option value="raw">入力順のまま</option>
+            </select>
+          </div>
+          <div style="width: 95px;">
             <label for="break-select">休憩時間</label>
             <select id="break-select">
-              <option value="0">なし（0分）</option>
+              <option value="0">0分</option>
               <option value="5">5分</option>
               <option value="10" selected>10分</option>
               <option value="15">15分</option>
             </select>
           </div>
           <div style="align-self: flex-end;">
-            <button id="generate-btn" class="btn btn-primary" type="button">バランス調整して組む</button>
+            <button id="generate-btn" class="btn btn-primary" type="button">工程を組む</button>
           </div>
         </div>
 
@@ -627,8 +634,15 @@
       function ensureDayState(key) {
         if (!daysData[key]) {
           const d = new Date(key + "T00:00:00").getDay();
-          daysData[key] = { preset: d === 0 ? "sunday" : d === 6 ? "sat_no_juku" : "weekday_no_juku", breakMins: 10, tasks: [], schedule: [] };
+          daysData[key] = {
+            preset: d === 0 ? "sunday" : d === 6 ? "sat_no_juku" : "weekday_no_juku",
+            orderMode: "balanced",
+            breakMins: 10,
+            tasks: [],
+            schedule: []
+          };
         }
+        if (!daysData[key].orderMode) daysData[key].orderMode = "balanced";
         return daysData[key];
       }
 
@@ -673,18 +687,19 @@
         else { if (storageMode === "loading") storageMode = "recovered"; updateBadge(); }
       }
 
-      // 科目バランス（累計分数・直前2件の重複回避・重軽交互・区分優先）を考慮して並び替え
+      // 科目バランス＋同一科目内の区分/長さ分散を考慮して並び替え
       function balanceTasksBySubject(tasks) {
         const remaining = tasks.map((t, idx) => {
           const subj = SUBJECTS.includes(t.subject) ? t.subject : "その他";
           const mins = Math.max(5, Number(t.mins) || Number(subjectMins[subj]) || 30);
-          return { task: t, subj, mins, idx };
+          return { task: t, subj, grp: t.group || "自習", mins, idx };
         });
 
         const placedMinsBySubj = Object.fromEntries(SUBJECTS.map((s) => [s, 0]));
         const result = [];
         let lastSubj = null;
         let prevSubj = null;
+        let lastGrp = null;
         let lastHeavy = false;
 
         while (remaining.length > 0) {
@@ -699,20 +714,27 @@
             const bPrev = b.subj === prevSubj ? 1 : 0;
             if (aPrev !== bPrev) return aPrev - bPrev;
 
-            // 3. 重い科目（数3・数学・英語）の連続をなるべく避ける
-            const aHeavy = HEAVY_SUBJECTS.has(a.subj);
-            const bHeavy = HEAVY_SUBJECTS.has(b.subj);
-            const aHeavyPen = lastHeavy && aHeavy ? 1 : 0;
-            const bHeavyPen = lastHeavy && bHeavy ? 1 : 0;
+            // 3. 同一科目が続く場合でも「区分（鉄/学/自）」が違うものを優先
+            const aSameGrp = a.grp === lastGrp ? 1 : 0;
+            const bSameGrp = b.grp === lastGrp ? 1 : 0;
+            if (aSameGrp !== bSameGrp) return aSameGrp - bSameGrp;
+
+            // 4. 重い科目（数3・数学・英語）の連続回避
+            const aHeavyPen = lastHeavy && HEAVY_SUBJECTS.has(a.subj) ? 1 : 0;
+            const bHeavyPen = lastHeavy && HEAVY_SUBJECTS.has(b.subj) ? 1 : 0;
             if (aHeavyPen !== bHeavyPen) return aHeavyPen - bHeavyPen;
 
-            // 4. 累計配置分数が少ない科目を優先（分数バランス）
+            // 5. 累計配置分数が少ない科目を優先
             const diffMins = (placedMinsBySubj[a.subj] || 0) - (placedMinsBySubj[b.subj] || 0);
             if (diffMins !== 0) return diffMins;
 
-            // 5. 同点なら区分（鉄緑 > 学校 > 自習）
-            const gw = (GROUP_WEIGHT[a.task.group] ?? 9) - (GROUP_WEIGHT[b.task.group] ?? 9);
+            // 6. 区分優先（鉄緑 > 学校 > 自習）
+            const gw = (GROUP_WEIGHT[a.grp] ?? 9) - (GROUP_WEIGHT[b.grp] ?? 9);
             if (gw !== 0) return gw;
+
+            // 7. 同じ科目・同じ区分なら短いもの/長いものを交互に（極端な偏り防止）
+            const turn = result.length % 2 === 0 ? a.mins - b.mins : b.mins - a.mins;
+            if (turn !== 0) return turn;
 
             return a.idx - b.idx;
           });
@@ -722,6 +744,7 @@
           placedMinsBySubj[picked.subj] = (placedMinsBySubj[picked.subj] || 0) + picked.mins;
           prevSubj = lastSubj;
           lastSubj = picked.subj;
+          lastGrp = picked.grp;
           lastHeavy = HEAVY_SUBJECTS.has(picked.subj);
         }
 
@@ -736,7 +759,9 @@
         const sleep = toMins(routine.sleep || "23:30");
         const endLimit = sleep > wake ? sleep : sleep + 1440;
         const breakMins = Number(getEl("break-select").value) || 0;
+        const orderMode = getEl("order-mode-select").value || "balanced";
         day.breakMins = breakMins;
+        day.orderMode = orderMode;
 
         const fixedBlocks = (routine.fixed || [])
           .map((f) => ({ id: `fixed-${f.start}-${f.title}`, type: "fixed", title: f.title || "固定予定", start: toMins(f.start), end: toMins(f.end) }))
@@ -752,18 +777,15 @@
         if (cursor < endLimit) gaps.push([cursor, endLimit]);
 
         const pending = day.tasks.filter((t) => !t.done);
-        const doneTasks = day.tasks.filter((t) => t.done);
-        const balancedTasks = balanceTasksBySubject(pending);
-        // タスク一覧もバランス順で更新して整合性を保つ
-        day.tasks = [...balancedTasks, ...doneTasks];
+        const orderedTasks = orderMode === "raw" ? pending : balanceTasksBySubject(pending);
 
         const timeline = fixedBlocks.map((f) => ({ ...f, done: false }));
         let taskIdx = 0;
 
         for (const [gStart, gEnd] of gaps) {
           let t = gStart;
-          while (taskIdx < balancedTasks.length) {
-            const task = balancedTasks[taskIdx];
+          while (taskIdx < orderedTasks.length) {
+            const task = orderedTasks[taskIdx];
             const subj = SUBJECTS.includes(task.subject) ? task.subject : "その他";
             const dur = Math.max(5, Number(task.mins) || Number(subjectMins[subj]) || 30);
             if (t + dur > gEnd) break;
@@ -775,7 +797,7 @@
             t += dur;
             taskIdx += 1;
 
-            if (breakMins > 0 && taskIdx < balancedTasks.length && t + breakMins <= gEnd) {
+            if (breakMins > 0 && taskIdx < orderedTasks.length && t + breakMins <= gEnd) {
               timeline.push({ id: `brk-${t}`, type: "break", title: `休憩（${breakMins}分）`, start: t, end: t + breakMins, done: false });
               t += breakMins;
             }
@@ -786,7 +808,8 @@
         day.schedule = timeline;
         scheduleSave();
         render();
-        showToast(taskIdx < balancedTasks.length ? "入りきらないタスクがあります" : `科目バランス調整＋休憩${breakMins}分で生成`);
+        const modeLabel = orderMode === "raw" ? "入力順" : "科目バランス";
+        showToast(taskIdx < orderedTasks.length ? "入りきらないタスクがあります" : `${modeLabel}＋休憩${breakMins}分で生成`);
       }
 
       function renderCalendar(day) {
@@ -848,6 +871,7 @@
         const doneCount = day.tasks.filter((t) => t.done).length;
         getEl("active-stats").textContent = `${day.tasks.length}件（完了 ${doneCount}）/ ${totalMins}分`;
         getEl("preset-select").value = day.preset;
+        getEl("order-mode-select").value = day.orderMode || "balanced";
         getEl("break-select").value = String(day.breakMins ?? 10);
 
         const listEl = getEl("task-list");
@@ -931,6 +955,7 @@
           });
         });
         getEl("preset-select").addEventListener("change", (e) => { ensureDayState(getActiveKey()).preset = e.target.value; scheduleSave(); render(); });
+        getEl("order-mode-select").addEventListener("change", (e) => { ensureDayState(getActiveKey()).orderMode = e.target.value; scheduleSave(); });
         getEl("break-select").addEventListener("change", (e) => { ensureDayState(getActiveKey()).breakMins = Number(e.target.value) || 0; scheduleSave(); });
         getEl("generate-btn").addEventListener("click", generateSchedule);
 
