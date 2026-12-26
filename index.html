@@ -181,7 +181,7 @@
           </div>
         </div>
 
-        <div class="muted" style="margin-bottom:4px;">1週間メモリ（直近7日の科目別分数・同重さ同士の微調整に使用）</div>
+        <div class="muted" style="margin-bottom:4px;">1週間メモリ（直近7日の科目別分数・参考表示）</div>
         <div id="week-mem-bar" class="week-mem-bar"></div>
 
         <div class="row" style="margin-bottom: 10px;">
@@ -196,10 +196,10 @@
               <option value="sunday_event">日曜（予定あり）</option>
             </select>
           </div>
-          <div style="width: 175px;">
+          <div style="width: 185px;">
             <label for="order-mode-select">組み方</label>
             <select id="order-mode-select">
-              <option value="cushion_blocks">科目を固めて楽な順で並べる</option>
+              <option value="cushion_blocks">科目塊を維持（重い2連続に楽を挟む）</option>
               <option value="manual">手組の順番のまま</option>
             </select>
           </div>
@@ -488,34 +488,30 @@
         if (!recovered) { storageMode = canUseLocalStorage()?"local+idb":"memory"; flushNow(); } else { if (storageMode==="loading") storageMode="recovered"; updateBadge(); }
       }
 
-      // 科目ごとの塊（ブロック）を維持したまま、しんどくない順番に並べる
-      function groupAndOrderBlocks(tasks, key) {
+      // 科目ごとの塊を崩さず、元の並び順をベースに「重い塊が2つ連続した時だけ」後ろの楽な塊を1つ挟む
+      function groupAndOrderBlocks(tasks) {
         const blocksMap = new Map();
         for (const t of tasks) {
           const subj = SUBJECTS.includes(t.subject) ? t.subject : "その他";
           if (!blocksMap.has(subj)) blocksMap.set(subj, { subject: subj, items: [], heavy: HEAVY_SUBJECTS.has(subj) });
           blocksMap.get(subj).items.push(t);
         }
-        const weekTotals = getWeeklyTotals(key);
-        const blocks = [...blocksMap.values()];
-
-        const heavyBlocks = blocks.filter((b) => b.heavy).sort((a,b) => (weekTotals[a.subject]||0) - (weekTotals[b.subject]||0));
-        const lightBlocks = blocks.filter((b) => !b.heavy).sort((a,b) => (weekTotals[a.subject]||0) - (weekTotals[b.subject]||0));
-
-        // 重い塊が2つ続かないように、間に楽な塊を挟む（塊の中身はそのまま）
+        const pool = [...blocksMap.values()]; // 元の出現順を保持
         const orderedBlocks = [];
-        let hIdx = 0, lIdx = 0, heavyStreak = 0;
-        while (hIdx < heavyBlocks.length || lIdx < lightBlocks.length) {
-          if (heavyStreak >= 2 && lIdx < lightBlocks.length) {
-            orderedBlocks.push(lightBlocks[lIdx++]);
-            heavyStreak = 0;
-          } else if (hIdx < heavyBlocks.length) {
-            orderedBlocks.push(heavyBlocks[hIdx++]);
-            heavyStreak += 1;
-          } else {
-            orderedBlocks.push(lightBlocks[lIdx++]);
-            heavyStreak = 0;
+
+        while (pool.length > 0) {
+          const b1 = orderedBlocks[orderedBlocks.length - 1];
+          const b2 = orderedBlocks[orderedBlocks.length - 2];
+          const heavyStreak = b1 && b2 && b1.heavy && b2.heavy;
+
+          if (heavyStreak) {
+            const lightIdx = pool.findIndex((b) => !b.heavy);
+            if (lightIdx >= 0) {
+              orderedBlocks.push(pool.splice(lightIdx, 1)[0]);
+              continue;
+            }
           }
+          orderedBlocks.push(pool.shift());
         }
         return orderedBlocks.flatMap((b) => b.items);
       }
@@ -565,10 +561,10 @@
         day.orderMode = getEl("order-mode-select").value || "cushion_blocks";
 
         const pending = day.tasks.filter((t)=>!t.done);
-        const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending, key);
+        const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
         const overflow = rebuildTimelineFromTasks(day, taskOrder);
         scheduleSave(); render();
-        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "科目を固めて楽な順に並べました"));
+        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "科目塊を維持したまま調整しました"));
       }
 
       function moveTaskInDay(taskId, dir) {
