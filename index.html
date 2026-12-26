@@ -605,6 +605,7 @@
         const sleep = toMins(routine.sleep || "23:30");
         const endLimit = sleep > wake ? sleep : sleep + 1440;
         const breakMins = Number(day.breakMins) || 0;
+        const CAP_MINS = 90;
 
         const fixedBlocks = (routine.fixed || [])
           .map((f) => ({ id:`fixed-${f.start}-${f.title}`, type:"fixed", title:f.title||"固定予定", start:toMins(f.start), end:toMins(f.end) }))
@@ -616,29 +617,56 @@
         if (cursor < endLimit) gaps.push([cursor, endLimit]);
 
         const timeline = fixedBlocks.map((f)=>({ ...f, done:false }));
-        const placedIds = new Set();
         const remaining = [...taskOrder];
 
         for (const [gStart, gEnd] of gaps) {
           let t = gStart;
+          let streakSubj = null;
+          let streakMins = 0;
+
           for (let i = 0; i < remaining.length; ) {
             const task = remaining[i];
-            const nextTask = remaining[i + 1];
             const subj = SUBJECTS.includes(task.subject) ? task.subject : "その他";
             const dur = Math.max(5, Number(task.mins) || 30);
+
+            if (breakMins > 0 && streakSubj === subj && streakMins > 0 && streakMins + dur > CAP_MINS) {
+              if (t + breakMins <= gEnd) {
+                timeline.push({ id:`brk-${t}`, type:"break", title:`休憩（${breakMins}分）`, start:t, end:t+breakMins, done:false });
+                t += breakMins;
+                streakMins = 0;
+              }
+            }
+
             if (t + dur > gEnd) {
               i += 1;
               continue;
             }
+
             timeline.push({ id:`blk-${task.id}`, taskId:task.id, type:"task", title:task.title, group:task.group||"自習", subject:subj, load:normalizeLoad(task.load), start:t, end:t+dur, done:false });
-            placedIds.add(task.id);
             t += dur;
             remaining.splice(i, 1);
 
-            const sameSubjNext = keepBlocks && nextTask && (nextTask.subject === task.subject);
-            if (breakMins > 0 && remaining.length > 0 && !sameSubjNext && t + breakMins <= gEnd) {
+            if (streakSubj === subj) {
+              streakMins += dur;
+            } else {
+              streakSubj = subj;
+              streakMins = dur;
+            }
+
+            const nextTask = remaining[0];
+            const sameSubjNext = keepBlocks && nextTask && (nextTask.subject === subj);
+            const nextDur = nextTask ? Math.max(5, Number(nextTask.mins) || 30) : 0;
+
+            const shouldBreak =
+              breakMins > 0 &&
+              remaining.length > 0 &&
+              t + breakMins <= gEnd &&
+              (!sameSubjNext || (streakMins + nextDur > CAP_MINS));
+
+            if (shouldBreak) {
               timeline.push({ id:`brk-${t}`, type:"break", title:`休憩（${breakMins}分）`, start:t, end:t+breakMins, done:false });
               t += breakMins;
+              streakMins = 0;
             }
           }
         }
@@ -767,8 +795,8 @@
             const grpShort = GROUP_SHORT[b.group]||"自";
             const loadLabel = LOAD_LABEL[normalizeLoad(b.load)];
             const tIdx = taskBlocks.findIndex((x)=>x.id===b.id);
-            const prevSame = tIdx > 0 && taskBlocks[tIdx-1].subject === subj && taskBlocks[tIdx-1].end === b.start;
-            const nextSame = tIdx >= 0 && tIdx < taskBlocks.length-1 && taskBlocks[tIdx+1].subject === subj && taskBlocks[tIdx+1].start === b.end;
+            const prevSame = tIdx > 0 && taskBlocks[tIdx-1].subject === subj && !sched.some((x)=>x.type==="break" && x.start===taskBlocks[tIdx-1].end && x.end===b.start) && taskBlocks[tIdx-1].end === b.start;
+            const nextSame = tIdx >= 0 && tIdx < taskBlocks.length-1 && taskBlocks[tIdx+1].subject === subj && !sched.some((x)=>x.type==="break" && x.start===b.end && x.end===taskBlocks[tIdx+1].start) && taskBlocks[tIdx+1].start === b.end;
             const blockCls = `${prevSame?"block-cont":""} ${nextSame?"block-start":""}`.trim();
             eventsHtml += `
               <div class="cal-event task subj-${subj} ${blockCls} ${b.done?"done":""}" data-task-id="${escapeHtml(b.taskId||"")}" style="top:${top}px;height:${height}px;">
