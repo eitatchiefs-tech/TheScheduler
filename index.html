@@ -75,10 +75,27 @@
     .mem-subj { font-size: 11px; font-weight: 800; }
     .mem-mins { font-size: 11px; color: var(--muted); font-weight: 700; }
 
+    .unplaced-box {
+      border: 1px solid #fed7aa; background: #fff7ed; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 12px;
+    }
+    .unplaced-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+    .unplaced-title { font-size: 13px; font-weight: 800; color: #9a3412; margin: 0; }
+    .unplaced-badge {
+      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: #ffedd5; color: #9a3412; border: 1px solid #fdba74;
+    }
+    .unplaced-list { display: flex; flex-direction: column; gap: 5px; }
+    .unplaced-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #ffffff; border: 1px solid #fed7aa; border-radius: 9px; padding: 7px 9px;
+    }
+
     .task-list { display: flex; flex-direction: column; gap: 7px; max-height: 440px; overflow-y: auto; padding-right: 2px; }
     .task-item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
     .task-item.done { opacity: 0.65; background: var(--surface-2); }
     .task-item.done .task-title { text-decoration: line-through; color: var(--muted); }
+    .task-item.unplaced-mark { border-color: #fdba74; background: #fffaf5; }
     .task-check { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
     .task-main { flex: 1; min-width: 0; }
     .task-title { font-size: 13px; font-weight: 700; word-break: break-word; }
@@ -92,6 +109,7 @@
     .pill.load-heavy { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
     .pill.load-mid { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
     .pill.load-light { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+    .pill.warn-pill { background: #ffedd5; color: #9a3412; border-color: #fdba74; }
 
     .legend { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; font-size: 11px; font-weight: 700; }
     .legend-item { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(15,23,42,0.12); }
@@ -241,6 +259,14 @@
           <button id="open-templates-btn-inline" class="btn btn-sm" type="button">定番から追加</button>
           <button id="clear-done-btn" class="btn btn-sm" type="button">完了削除</button>
           <button id="clear-day-btn" class="btn btn-sm btn-danger" type="button">空にする</button>
+        </div>
+
+        <div id="unplaced-box" class="unplaced-box hidden">
+          <div class="unplaced-head">
+            <h3 class="unplaced-title">未配置リスト（空き枠に入りきらなかった工程）</h3>
+            <span id="unplaced-summary" class="unplaced-badge">0件 / 0分</span>
+          </div>
+          <div id="unplaced-list" class="unplaced-list"></div>
         </div>
 
         <div id="task-list" class="task-list"></div>
@@ -503,8 +529,9 @@
       function ensureDayState(key) {
         if (!daysData[key]) {
           const d = new Date(key+"T00:00:00").getDay();
-          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"cushion_blocks", breakMins:10, tasks:[], schedule:[] };
+          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"cushion_blocks", breakMins:10, tasks:[], schedule:[], unplacedIds:[] };
         }
+        if (!Array.isArray(daysData[key].unplacedIds)) daysData[key].unplacedIds = [];
         return daysData[key];
       }
 
@@ -589,20 +616,27 @@
         if (cursor < endLimit) gaps.push([cursor, endLimit]);
 
         const timeline = fixedBlocks.map((f)=>({ ...f, done:false }));
-        let idx = 0;
+        const placedIds = new Set();
+        const remaining = [...taskOrder];
+
         for (const [gStart, gEnd] of gaps) {
           let t = gStart;
-          while (idx < taskOrder.length) {
-            const task = taskOrder[idx];
-            const nextTask = taskOrder[idx + 1];
+          for (let i = 0; i < remaining.length; ) {
+            const task = remaining[i];
+            const nextTask = remaining[i + 1];
             const subj = SUBJECTS.includes(task.subject) ? task.subject : "その他";
             const dur = Math.max(5, Number(task.mins) || 30);
-            if (t + dur > gEnd) break;
+            if (t + dur > gEnd) {
+              i += 1;
+              continue;
+            }
             timeline.push({ id:`blk-${task.id}`, taskId:task.id, type:"task", title:task.title, group:task.group||"自習", subject:subj, load:normalizeLoad(task.load), start:t, end:t+dur, done:false });
-            t += dur; idx += 1;
+            placedIds.add(task.id);
+            t += dur;
+            remaining.splice(i, 1);
 
             const sameSubjNext = keepBlocks && nextTask && (nextTask.subject === task.subject);
-            if (breakMins > 0 && idx < taskOrder.length && !sameSubjNext && t + breakMins <= gEnd) {
+            if (breakMins > 0 && remaining.length > 0 && !sameSubjNext && t + breakMins <= gEnd) {
               timeline.push({ id:`brk-${t}`, type:"break", title:`休憩（${breakMins}分）`, start:t, end:t+breakMins, done:false });
               t += breakMins;
             }
@@ -610,7 +644,8 @@
         }
         timeline.sort((a,b)=>a.start-b.start);
         day.schedule = timeline;
-        return idx < taskOrder.length;
+        day.unplacedIds = remaining.map((t) => t.id);
+        return day.unplacedIds;
       }
 
       function generateSchedule() {
@@ -621,9 +656,14 @@
 
         const pending = day.tasks.filter((t)=>!t.done);
         const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
-        const overflow = rebuildTimelineFromTasks(day, taskOrder, true);
+        const unplacedIds = rebuildTimelineFromTasks(day, taskOrder, true);
         scheduleSave(); render();
-        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "重さバランスで並べました"));
+        if (unplacedIds.length > 0) {
+          const unplacedMins = day.tasks.filter((t) => unplacedIds.includes(t.id)).reduce((s, t) => s + (Number(t.mins) || 0), 0);
+          showToast(`未配置 ${unplacedIds.length}件（計${unplacedMins}分）を下に表示しました`);
+        } else {
+          showToast(day.orderMode==="manual" ? "手組の順番で生成しました" : "重さバランスで並べました");
+        }
       }
 
       function moveTaskInDay(taskId, dir) {
@@ -658,6 +698,41 @@
           const v = totals[s] || 0;
           const isLow = v <= minVal && v < 120;
           return `<div class="mem-chip ${isLow?"low":""}"><div class="mem-subj">${s}</div><div class="mem-mins">${v}分</div></div>`;
+        }).join("");
+      }
+
+      function renderUnplaced(day) {
+        const boxEl = getEl("unplaced-box");
+        const listEl = getEl("unplaced-list");
+        const summaryEl = getEl("unplaced-summary");
+        const idSet = new Set(day.unplacedIds || []);
+        const items = day.tasks.filter((t) => !t.done && idSet.has(t.id));
+        if (!items.length) {
+          boxEl.classList.add("hidden");
+          listEl.innerHTML = "";
+          return;
+        }
+        const totalMins = items.reduce((s, t) => s + (Number(t.mins) || 0), 0);
+        boxEl.classList.remove("hidden");
+        summaryEl.textContent = `${items.length}件 / 計${totalMins}分`;
+        listEl.innerHTML = items.map((t) => {
+          const load = normalizeLoad(t.load);
+          return `
+            <div class="unplaced-item" data-id="${escapeHtml(t.id)}">
+              <div style="min-width:0;flex:1;">
+                <div class="task-title">${escapeHtml(t.title)}</div>
+                <div class="task-meta">
+                  <span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span>
+                  <span class="pill">${escapeHtml(t.subject)}</span>
+                  <span class="pill load-${load}">${LOAD_LABEL[load]}</span>
+                  <span class="pill">${Number(t.mins) || 30}分</span>
+                </div>
+              </div>
+              <div class="row" style="gap:4px;">
+                <button class="btn btn-sm unplaced-edit" type="button">編集</button>
+                <button class="btn btn-sm btn-danger unplaced-del" type="button">削除</button>
+              </div>
+            </div>`;
         }).join("");
       }
 
@@ -716,7 +791,8 @@
         }
         eventsHtml += `</div>`;
         gridEl.innerHTML = hoursHtml + eventsHtml;
-        getEl("schedule-summary").textContent = sched.length ? `${sched.length}ブロック` : "未生成";
+        const unplacedCount = (day.unplacedIds || []).filter((id) => { const t = taskMap.get(id); return t && !t.done; }).length;
+        getEl("schedule-summary").textContent = sched.length ? `${sched.length}ブロック${unplacedCount ? ` / 未配置${unplacedCount}` : ""}` : "未生成";
       }
 
       function render() {
@@ -729,12 +805,15 @@
         getEl("order-mode-select").value = day.orderMode || "cushion_blocks";
         getEl("break-select").value = String(day.breakMins ?? 10);
         renderWeekMemory();
+        renderUnplaced(day);
 
+        const unplacedSet = new Set(day.unplacedIds || []);
         const listEl = getEl("task-list");
         listEl.innerHTML = day.tasks.length ? day.tasks.map((t) => {
           const load = normalizeLoad(t.load);
+          const isUnplaced = !t.done && unplacedSet.has(t.id);
           return `
-          <div class="task-item ${t.done?"done":""}" data-id="${escapeHtml(t.id)}">
+          <div class="task-item ${t.done?"done":""} ${isUnplaced?"unplaced-mark":""}" data-id="${escapeHtml(t.id)}">
             <input class="task-check" type="checkbox" ${t.done?"checked":""} />
             <div class="task-main">
               <div class="task-title">${escapeHtml(t.title)}</div>
@@ -743,6 +822,7 @@
                 <span class="pill">${escapeHtml(t.subject)}</span>
                 <span class="pill load-${load}">${LOAD_LABEL[load]}</span>
                 <span class="pill">${Number(t.mins)||30}分</span>
+                ${isUnplaced?`<span class="pill warn-pill">未配置</span>`:""}
                 ${t.carried?`<span class="pill">繰越</span>`:""}
               </div>
             </div>
@@ -821,6 +901,18 @@
           showToast("工程を更新しました");
         });
 
+        getEl("unplaced-list").addEventListener("click", (e) => {
+          const row = e.target.closest(".unplaced-item"); if (!row) return;
+          const id = row.dataset.id;
+          if (e.target.classList.contains("unplaced-edit")) openEditTaskModal(id);
+          else if (e.target.classList.contains("unplaced-del")) {
+            const d = ensureDayState(getActiveKey());
+            d.tasks = d.tasks.filter((x) => x.id !== id);
+            d.unplacedIds = (d.unplacedIds || []).filter((x) => x !== id);
+            scheduleSave(); render();
+          }
+        });
+
         getEl("carryover-btn").addEventListener("click", () => {
           const srcKey = getDateKey(activeTab==="tomorrow"?0:-1);
           const dstKey = getActiveKey();
@@ -833,7 +925,7 @@
         });
 
         getEl("clear-done-btn").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); d.tasks=d.tasks.filter((t)=>!t.done); scheduleSave(); render(); });
-        getEl("clear-day-btn").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); d.tasks=[]; d.schedule=[]; scheduleSave(); render(); });
+        getEl("clear-day-btn").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); d.tasks=[]; d.schedule=[]; d.unplacedIds=[]; scheduleSave(); render(); });
 
         getEl("task-list").addEventListener("change",(e)=>{ if(!e.target.classList.contains("task-check"))return; const t=ensureDayState(getActiveKey()).tasks.find((x)=>x.id===e.target.closest(".task-item").dataset.id); if(t){t.done=e.target.checked; scheduleSave(); render();} });
         getEl("task-list").addEventListener("click",(e)=>{
@@ -842,7 +934,7 @@
           if (e.target.classList.contains("task-edit")) openEditTaskModal(id);
           else if (e.target.classList.contains("task-up")) moveTaskInDay(id, -1);
           else if (e.target.classList.contains("task-dn")) moveTaskInDay(id, 1);
-          else if (e.target.classList.contains("del-task-btn")) { const d=ensureDayState(getActiveKey()); d.tasks=d.tasks.filter((x)=>x.id!==id); scheduleSave(); render(); }
+          else if (e.target.classList.contains("del-task-btn")) { const d=ensureDayState(getActiveKey()); d.tasks=d.tasks.filter((x)=>x.id!==id); d.unplacedIds=(d.unplacedIds||[]).filter((x)=>x!==id); scheduleSave(); render(); }
         });
 
         getEl("calendar-grid").addEventListener("click",(e)=>{
@@ -864,7 +956,7 @@
           scheduleSave(); closeModal("routine-modal"); showToast("保存しました");
         });
 
-        const openTpl=()=>{ editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); getEl("tpl-load")?.value && (getEl("tpl-load").value="mid"); renderTemplatesModal(); openModal("templates-modal"); };
+        const openTpl=()=>{ editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); renderTemplatesModal(); openModal("templates-modal"); };
         getEl("open-templates-btn").addEventListener("click",openTpl); getEl("open-templates-btn-inline").addEventListener("click",openTpl);
         getEl("tpl-filter-group").addEventListener("change",(e)=>{ tplFilterGroup=e.target.value; renderTemplatesModal(); });
         getEl("tpl-filter-subject").addEventListener("change",(e)=>{ tplFilterSubject=e.target.value; renderTemplatesModal(); });
