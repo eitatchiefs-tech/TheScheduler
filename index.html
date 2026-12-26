@@ -29,32 +29,19 @@
 
     * { box-sizing: border-box; }
     html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font);
-      -webkit-tap-highlight-color: transparent;
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: var(--font); -webkit-tap-highlight-color: transparent;
     }
     button, input, select, textarea { font-family: inherit; }
 
     .app-header {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border); padding: 10px 14px;
     }
     .header-inner {
-      max-width: 1240px;
-      margin: 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px;
     }
     .brand { display: flex; align-items: center; gap: 8px; }
     .brand-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
@@ -467,6 +454,7 @@
       const HOUR_PX = 72;
 
       const SUBJECTS = ["数学", "数3", "英語", "物理", "化学", "国語", "その他"];
+      const HEAVY_SUBJECTS = new Set(["数学", "数3", "英語"]);
       const DEFAULT_SUBJECT_MINS = { 数学: 45, 数3: 50, 英語: 40, 物理: 30, 化学: 30, 国語: 25, その他: 20 };
       const GROUP_SHORT = { 鉄緑: "鉄", 学校: "学", 自習: "自" };
       const GROUP_WEIGHT = { 鉄緑: 0, 学校: 1, 自習: 2 };
@@ -685,38 +673,59 @@
         else { if (storageMode === "loading") storageMode = "recovered"; updateBadge(); }
       }
 
-      // 科目バランスを考慮して未完了タスクを並び替える
+      // 科目バランス（累計分数・直前2件の重複回避・重軽交互・区分優先）を考慮して並び替え
       function balanceTasksBySubject(tasks) {
-        const buckets = new Map();
-        for (const t of tasks) {
+        const remaining = tasks.map((t, idx) => {
           const subj = SUBJECTS.includes(t.subject) ? t.subject : "その他";
-          if (!buckets.has(subj)) buckets.set(subj, []);
-          buckets.get(subj).push(t);
-        }
+          const mins = Math.max(5, Number(t.mins) || Number(subjectMins[subj]) || 30);
+          return { task: t, subj, mins, idx };
+        });
 
-        // 各科目内では 鉄緑 > 学校 > 自習 順に並べる
-        for (const list of buckets.values()) {
-          list.sort((a, b) => (GROUP_WEIGHT[a.group] ?? 9) - (GROUP_WEIGHT[b.group] ?? 9));
-        }
-
-        // 残り件数が多い科目から順にラウンドロビンで取り出し、直前と同一科目を避ける
-        const balanced = [];
+        const placedMinsBySubj = Object.fromEntries(SUBJECTS.map((s) => [s, 0]));
+        const result = [];
         let lastSubj = null;
-        while (true) {
-          const candidates = [...buckets.entries()]
-            .filter(([, list]) => list.length > 0)
-            .sort((a, b) => {
-              const aSame = a[0] === lastSubj ? 1 : 0;
-              const bSame = b[0] === lastSubj ? 1 : 0;
-              if (aSame !== bSame) return aSame - bSame;
-              return b[1].length - a[1].length;
-            });
-          if (!candidates.length) break;
-          const [subj, list] = candidates[0];
-          balanced.push(list.shift());
-          lastSubj = subj;
+        let prevSubj = null;
+        let lastHeavy = false;
+
+        while (remaining.length > 0) {
+          remaining.sort((a, b) => {
+            // 1. 直前と同一科目は強いペナルティ
+            const aLast = a.subj === lastSubj ? 1 : 0;
+            const bLast = b.subj === lastSubj ? 1 : 0;
+            if (aLast !== bLast) return aLast - bLast;
+
+            // 2. 1つ前とも同一科目ならペナルティ
+            const aPrev = a.subj === prevSubj ? 1 : 0;
+            const bPrev = b.subj === prevSubj ? 1 : 0;
+            if (aPrev !== bPrev) return aPrev - bPrev;
+
+            // 3. 重い科目（数3・数学・英語）の連続をなるべく避ける
+            const aHeavy = HEAVY_SUBJECTS.has(a.subj);
+            const bHeavy = HEAVY_SUBJECTS.has(b.subj);
+            const aHeavyPen = lastHeavy && aHeavy ? 1 : 0;
+            const bHeavyPen = lastHeavy && bHeavy ? 1 : 0;
+            if (aHeavyPen !== bHeavyPen) return aHeavyPen - bHeavyPen;
+
+            // 4. 累計配置分数が少ない科目を優先（分数バランス）
+            const diffMins = (placedMinsBySubj[a.subj] || 0) - (placedMinsBySubj[b.subj] || 0);
+            if (diffMins !== 0) return diffMins;
+
+            // 5. 同点なら区分（鉄緑 > 学校 > 自習）
+            const gw = (GROUP_WEIGHT[a.task.group] ?? 9) - (GROUP_WEIGHT[b.task.group] ?? 9);
+            if (gw !== 0) return gw;
+
+            return a.idx - b.idx;
+          });
+
+          const picked = remaining.shift();
+          result.push(picked.task);
+          placedMinsBySubj[picked.subj] = (placedMinsBySubj[picked.subj] || 0) + picked.mins;
+          prevSubj = lastSubj;
+          lastSubj = picked.subj;
+          lastHeavy = HEAVY_SUBJECTS.has(picked.subj);
         }
-        return balanced;
+
+        return result;
       }
 
       function generateSchedule() {
@@ -742,10 +751,15 @@
         }
         if (cursor < endLimit) gaps.push([cursor, endLimit]);
 
-        const balancedTasks = balanceTasksBySubject(day.tasks.filter((t) => !t.done));
-        const timeline = fixedBlocks.map((f) => ({ ...f, done: false }));
+        const pending = day.tasks.filter((t) => !t.done);
+        const doneTasks = day.tasks.filter((t) => t.done);
+        const balancedTasks = balanceTasksBySubject(pending);
+        // タスク一覧もバランス順で更新して整合性を保つ
+        day.tasks = [...balancedTasks, ...doneTasks];
 
+        const timeline = fixedBlocks.map((f) => ({ ...f, done: false }));
         let taskIdx = 0;
+
         for (const [gStart, gEnd] of gaps) {
           let t = gStart;
           while (taskIdx < balancedTasks.length) {
