@@ -25,7 +25,7 @@
       --radius: 14px;
       --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
       --font: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
-      --hour-px: 64px; /* 1時間あたりの高さ */
+      --hour-px: 68px; /* 1時間あたりの高さ */
     }
 
     * { box-sizing: border-box; }
@@ -284,7 +284,7 @@
 
     /* Googleカレンダー風タイムテーブル */
     .cal-scroll {
-      max-height: 76vh;
+      max-height: 78vh;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -294,7 +294,7 @@
     .cal-grid {
       position: relative;
       display: grid;
-      grid-template-columns: 52px 1fr;
+      grid-template-columns: 50px 1fr;
     }
 
     .cal-hours {
@@ -323,13 +323,13 @@
       left: 6px;
       right: 6px;
       border-radius: 9px;
-      padding: 4px 8px;
+      padding: 3px 8px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      border: 1px solid transparent;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.07);
       cursor: pointer;
       transition: opacity 0.15s ease, background 0.15s ease;
     }
@@ -339,11 +339,6 @@
       color: #1e293b;
       cursor: default;
     }
-    .cal-event.task {
-      background: #dbeafe;
-      border-left: 4px solid #2563eb;
-      color: #1e3a8a;
-    }
     .cal-event.break {
       background: #dcfce7;
       border: 1px dashed #22c55e;
@@ -352,6 +347,44 @@
       padding: 0 8px;
       box-shadow: none;
     }
+
+    /* 教科ごとの色分け */
+    .cal-event.sub-数学 {
+      background: #dbeafe;
+      border-left: 4px solid #2563eb;
+      color: #1e3a8a;
+    }
+    .cal-event.sub-数3 {
+      background: #e0e7ff;
+      border-left: 4px solid #4f46e5;
+      color: #312e81;
+    }
+    .cal-event.sub-英語 {
+      background: #fce7f3;
+      border-left: 4px solid #db2777;
+      color: #831843;
+    }
+    .cal-event.sub-物理 {
+      background: #cffafe;
+      border-left: 4px solid #0891b2;
+      color: #164e63;
+    }
+    .cal-event.sub-化学 {
+      background: #f3e8ff;
+      border-left: 4px solid #9333ea;
+      color: #581c87;
+    }
+    .cal-event.sub-国語 {
+      background: #fef3c7;
+      border-left: 4px solid #d97706;
+      color: #78350f;
+    }
+    .cal-event.sub-その他 {
+      background: #f1f5f9;
+      border-left: 4px solid #64748b;
+      color: #334155;
+    }
+
     .cal-event.done {
       background: #e5e7eb !important;
       border-left-color: #9ca3af !important;
@@ -367,6 +400,14 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      min-width: 0;
+    }
+    .ev-main {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
     }
     .ev-title {
       font-size: 12px;
@@ -378,9 +419,24 @@
     .ev-time {
       font-size: 10px;
       font-weight: 700;
-      opacity: 0.8;
+      opacity: 0.85;
       white-space: nowrap;
+      flex-shrink: 0;
     }
+    .ev-tag {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      flex-shrink: 0;
+      line-height: 1.2;
+    }
+    .ev-tag.grp-鉄緑 { color: #3730a3; }
+    .ev-tag.grp-学校 { color: #166534; }
+    .ev-tag.grp-自習 { color: #9a3412; }
+
     .ev-badge {
       font-size: 9px;
       font-weight: 800;
@@ -389,6 +445,30 @@
       background: #475569;
       color: #fff;
       flex-shrink: 0;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
     }
 
     .modal-backdrop {
@@ -598,6 +678,16 @@
           <h2 class="card-title">タイムテーブル</h2>
           <span class="muted" id="schedule-summary">未生成</span>
         </div>
+        <div class="legend">
+          <span class="legend-item"><span class="dot" style="background:#2563eb;"></span>数学</span>
+          <span class="legend-item"><span class="dot" style="background:#4f46e5;"></span>数3</span>
+          <span class="legend-item"><span class="dot" style="background:#db2777;"></span>英語</span>
+          <span class="legend-item"><span class="dot" style="background:#0891b2;"></span>物理</span>
+          <span class="legend-item"><span class="dot" style="background:#9333ea;"></span>化学</span>
+          <span class="legend-item"><span class="dot" style="background:#d97706;"></span>国語</span>
+          <span class="legend-item"><span class="dot" style="background:#64748b;"></span>他</span>
+          <span class="legend-item">鉄=鉄緑 / 学=学校 / 自=自習</span>
+        </div>
         <div id="calendar-scroll" class="cal-scroll">
           <div id="calendar-grid" class="cal-grid"></div>
         </div>
@@ -750,7 +840,15 @@
       const MIRROR_PREFIX = "mirror_";
       const IDB_NAME = "StudySchedulerDB_v1";
       const IDB_STORE = "snapshots";
-      const HOUR_PX = 64;
+      const HOUR_PX = 68;
+
+      const GROUP_SHORT = {
+        "鉄緑": "鉄",
+        "学校": "学",
+        "自習": "自"
+      };
+
+      const SUBJECT_CLASS_LIST = ["数学", "数3", "英語", "物理", "化学", "国語", "その他"];
 
       const DEFAULT_TEMPLATES = [
         { id: "tpl-1", title: "数学 4題解き直し", mins: 45, group: "自習", subject: "数学" },
@@ -1143,8 +1241,8 @@
               taskId: task.id,
               type: "task",
               title: task.title,
-              group: task.group,
-              subject: task.subject,
+              group: task.group || "自習",
+              subject: task.subject || "その他",
               start: t,
               end: t + dur,
               done: false
@@ -1152,7 +1250,6 @@
             t += dur;
             taskIdx += 1;
 
-            // タスクの直後に休憩時間を確実に挿入
             if (breakMins > 0 && taskIdx < pendingTasks.length && t + breakMins <= gEnd) {
               timeline.push({
                 id: `brk-${t}`,
@@ -1176,10 +1273,18 @@
 
       function renderCalendar(day) {
         const gridEl = getEl("calendar-grid");
-        const taskDoneMap = new Map(day.tasks.map((t) => [t.id, !!t.done]));
-        const sched = (day.schedule || []).map((b) =>
-          b.taskId ? { ...b, done: !!taskDoneMap.get(b.taskId) } : b
-        );
+        const taskMap = new Map(day.tasks.map((t) => [t.id, t]));
+        const sched = (day.schedule || []).map((b) => {
+          if (!b.taskId) return b;
+          const t = taskMap.get(b.taskId);
+          if (!t) return { ...b, done: false };
+          return {
+            ...b,
+            done: !!t.done,
+            group: b.group || t.group || "自習",
+            subject: b.subject || t.subject || "その他"
+          };
+        });
 
         const routine = routines[day.preset] || DEFAULT_ROUTINES.weekday_no_juku;
         const startHour = Math.max(0, Math.floor(Math.min(toMins(routine.wake || "06:00"), 360) / 60));
@@ -1197,32 +1302,58 @@
         let eventsHtml = `<div class="cal-canvas" style="height:${canvasHeight}px;">`;
         for (const b of sched) {
           const top = ((b.start - startMins) / 60) * HOUR_PX;
-          const height = Math.max(b.type === "break" ? 18 : 26, ((b.end - b.start) / 60) * HOUR_PX);
-          const cls = ["cal-event", b.type, b.done ? "done" : ""].filter(Boolean).join(" ");
-          const badge =
-            b.type === "fixed"
-              ? `<span class="ev-badge">固定</span>`
-              : b.done
-              ? `<span class="ev-badge" style="background:#6b7280;">完了</span>`
-              : "";
+          const height = Math.max(b.type === "break" ? 19 : 28, ((b.end - b.start) / 60) * HOUR_PX);
+          const timeRange = `(${fromMins(b.start)}〜${fromMins(b.end)})`;
 
           if (b.type === "break") {
             eventsHtml += `
-              <div class="${cls}" style="top:${top}px;height:${height}px;">
+              <div class="cal-event break" style="top:${top}px;height:${height}px;">
                 <div class="ev-row">
                   <span class="ev-title">${escapeHtml(b.title)}</span>
-                  <span class="ev-time">${fromMins(b.start)}-${fromMins(b.end)}</span>
+                  <span class="ev-time">${timeRange}</span>
+                </div>
+              </div>`;
+          } else if (b.type === "fixed") {
+            eventsHtml += `
+              <div class="cal-event fixed" style="top:${top}px;height:${height}px;">
+                <div class="ev-row">
+                  <span class="ev-title">${escapeHtml(b.title)}</span>
+                  <span class="ev-time">${timeRange}</span>
                 </div>
               </div>`;
           } else {
-            eventsHtml += `
-              <div class="${cls}" data-task-id="${escapeHtml(b.taskId || "")}" style="top:${top}px;height:${height}px;">
-                <div class="ev-row">
-                  <span class="ev-title">${escapeHtml(b.title)}</span>
-                  ${badge}
-                </div>
-                ${height >= 34 ? `<div class="ev-time">${fromMins(b.start)} - ${fromMins(b.end)} (${b.end - b.start}分)</div>` : ""}
-              </div>`;
+            const sub = SUBJECT_CLASS_LIST.includes(b.subject) ? b.subject : "その他";
+            const grpShort = GROUP_SHORT[b.group] || "自";
+            const cls = ["cal-event", "task", `sub-${sub}`, b.done ? "done" : ""].filter(Boolean).join(" ");
+            const doneBadge = b.done ? `<span class="ev-badge" style="background:#6b7280;">完了</span>` : "";
+
+            if (height < 40) {
+              eventsHtml += `
+                <div class="${cls}" data-task-id="${escapeHtml(b.taskId || "")}" style="top:${top}px;height:${height}px;">
+                  <div class="ev-row">
+                    <div class="ev-main">
+                      <span class="ev-tag grp-${escapeHtml(b.group)}">${grpShort}</span>
+                      <span class="ev-tag">${escapeHtml(sub)}</span>
+                      <span class="ev-title">${escapeHtml(b.title)}</span>
+                    </div>
+                    <span class="ev-time">${timeRange}</span>
+                    ${doneBadge}
+                  </div>
+                </div>`;
+            } else {
+              eventsHtml += `
+                <div class="${cls}" data-task-id="${escapeHtml(b.taskId || "")}" style="top:${top}px;height:${height}px;">
+                  <div class="ev-row">
+                    <div class="ev-main">
+                      <span class="ev-tag grp-${escapeHtml(b.group)}">${grpShort}</span>
+                      <span class="ev-tag">${escapeHtml(sub)}</span>
+                      <span class="ev-title">${escapeHtml(b.title)}</span>
+                    </div>
+                    ${doneBadge}
+                  </div>
+                  <div class="ev-time">${timeRange} ・ ${b.end - b.start}分</div>
+                </div>`;
+            }
           }
         }
         eventsHtml += `</div>`;
@@ -1327,7 +1458,6 @@
       function closeModal(id) { getEl(id).classList.remove("open"); }
 
       function bindEvents() {
-        // 工程パネルの表示／非表示
         getEl("toggle-panel-btn").addEventListener("click", () => {
           panelCollapsed = !panelCollapsed;
           getEl("task-panel").classList.toggle("hidden", panelCollapsed);
@@ -1418,7 +1548,6 @@
           }
         });
 
-        // 生活時間モーダル
         getEl("open-routine-btn").addEventListener("click", () => {
           modalPreset = ensureDayState(getActiveKey()).preset;
           renderRoutineModal();
@@ -1461,7 +1590,6 @@
           showToast("生活時間を保存しました");
         });
 
-        // 定番タスクモーダル
         const openTemplates = () => {
           editingTemplateId = null;
           getEl("tpl-save-btn").textContent = "登録";
@@ -1563,7 +1691,6 @@
           }
         });
 
-        // JSON 書き出し・読み込み（モーダル経由＋テキスト貼付対応）
         const exportJson = () => {
           const blob = new Blob([JSON.stringify(buildSnapshot(), null, 2)], { type: "application/json" });
           const url = URL.createObjectURL(blob);
