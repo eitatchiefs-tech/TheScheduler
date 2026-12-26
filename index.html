@@ -134,10 +134,11 @@
       border-radius: 5px; font-size: 11px; font-weight: 900; padding: 1px 6px; line-height: 1.2; cursor: pointer;
     }
 
-    .subj-mins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .subj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .subj-card { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: var(--surface-2); }
     .modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,0.45); display: none; align-items: center; justify-content: center; padding: 14px; }
     .modal-backdrop.open { display: flex; }
-    .modal { width: 100%; max-width: 720px; max-height: 88vh; overflow-y: auto; background: var(--surface); border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(15,23,42,0.25); padding: 16px; }
+    .modal { width: 100%; max-width: 740px; max-height: 88vh; overflow-y: auto; background: var(--surface); border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(15,23,42,0.25); padding: 16px; }
     .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .modal-title { font-size: 15px; font-weight: 800; margin: 0; }
     .preset-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
@@ -160,7 +161,7 @@
       </div>
       <div class="header-actions">
         <button id="toggle-panel-btn" class="btn btn-sm" type="button">工程パネルを隠す</button>
-        <button id="open-routine-btn" class="btn btn-sm" type="button">生活時間・科目時間</button>
+        <button id="open-routine-btn" class="btn btn-sm" type="button">生活時間・科目設定</button>
         <button id="open-templates-btn" class="btn btn-sm" type="button">定番タスク</button>
         <button id="export-json-btn" class="btn btn-sm" type="button">JSON書出</button>
         <button id="import-json-btn" class="btn btn-sm" type="button">JSON読込</button>
@@ -198,10 +199,10 @@
               <option value="sunday_event">日曜（予定あり）</option>
             </select>
           </div>
-          <div style="width: 185px;">
+          <div style="width: 195px;">
             <label for="order-mode-select">組み方</label>
             <select id="order-mode-select">
-              <option value="cushion_blocks">科目塊を維持（重い2連続に楽を挟む）</option>
+              <option value="cushion_blocks">科目塊を維持（重い続きに楽を挟む）</option>
               <option value="manual">手組の順番のまま</option>
             </select>
           </div>
@@ -262,7 +263,7 @@
 
   <div id="routine-modal" class="modal-backdrop" aria-hidden="true">
     <div class="modal">
-      <div class="modal-header"><h3 class="modal-title">生活時間・科目ごとの時間設定</h3><button class="btn btn-sm" data-close-modal="routine-modal" type="button">閉じる</button></div>
+      <div class="modal-header"><h3 class="modal-title">生活時間・科目ごとの時間＆重さ設定</h3><button class="btn btn-sm" data-close-modal="routine-modal" type="button">閉じる</button></div>
       <div class="preset-tabs" id="routine-preset-tabs">
         <button class="preset-tab active" data-preset="weekday_no_juku" type="button">平日(塾なし)</button>
         <button class="preset-tab" data-preset="weekday_juku" type="button">平日(塾あり)</button>
@@ -277,7 +278,7 @@
       </div>
       <div id="routine-fixed-list"></div>
       <div class="row" style="margin-top:8px;"><button id="add-fixed-btn" class="btn btn-sm" type="button">+ 固定予定を追加</button></div>
-      <div class="subj-mins-grid" id="subject-mins-grid"></div>
+      <div class="subj-grid" id="subject-settings-grid"></div>
       <div class="row" style="margin-top:12px; justify-content:flex-end;"><button id="save-routine-btn" class="btn btn-primary" type="button">確定して保存</button></div>
     </div>
   </div>
@@ -321,6 +322,7 @@
         days: "study_scheduler_days_v1",
         routines: "study_scheduler_routines_v1",
         subjectMins: "study_scheduler_subject_mins_v1",
+        subjectLoad: "study_scheduler_subject_load_v1",
         templatesUser: "study_scheduler_templates_user_v1",
         templatesLegacy1: "morning_focus_templates_v1",
         templatesLegacy2: "study_scheduler_templates_v1",
@@ -333,8 +335,9 @@
       const HOUR_PX = 72;
 
       const SUBJECTS = ["数学", "数3", "英語", "物理", "化学", "国語", "その他"];
-      const HEAVY_SUBJECTS = new Set(["数3", "数学", "英語"]);
-      const DEFAULT_SUBJECT_MINS = { 数学: 45, 数3: 50, 英語: 40, 物理: 30, 化学: 30, 国語: 25, その他: 20 };
+      const DEFAULT_SUBJECT_MINS = { 数学: 45, 数3: 50, 英語: 40, 物理: 35, 化学: 35, 国語: 25, その他: 20 };
+      // heavy: 重い / mid: 中くらい / light: 楽（クッション）
+      const DEFAULT_SUBJECT_LOAD = { 数学: "heavy", 数3: "heavy", 英語: "heavy", 物理: "mid", 化学: "mid", 国語: "light", その他: "light" };
       const GROUP_SHORT = { 鉄緑: "鉄", 学校: "学", 自習: "自" };
 
       const DEFAULT_TEMPLATES = [
@@ -358,6 +361,7 @@
       let daysData = {}, weeklyMemory = {};
       let routines = structuredClone(DEFAULT_ROUTINES);
       let subjectMins = structuredClone(DEFAULT_SUBJECT_MINS);
+      let subjectLoad = structuredClone(DEFAULT_SUBJECT_LOAD);
       let templates = structuredClone(DEFAULT_TEMPLATES);
       let activeTab = "today", modalPreset = "weekday_no_juku", editingTemplateId = null;
       let tplFilterGroup = "all", tplFilterSubject = "all", panelCollapsed = false, revision = 0;
@@ -428,7 +432,7 @@
         return totals;
       }
 
-      function buildSnapshot() { return { revision, daysData, weeklyMemory, routines, subjectMins, templates, savedAt: Date.now() }; }
+      function buildSnapshot() { return { revision, daysData, weeklyMemory, routines, subjectMins, subjectLoad, templates, savedAt: Date.now() }; }
 
       function updateBadge() {
         const b = getEl("storage-badge"); b.classList.remove("ok","warn");
@@ -447,6 +451,7 @@
           safeSet(STORAGE_KEYS.weeklyMemory, JSON.stringify(weeklyMemory)) &&
           safeSet(STORAGE_KEYS.routines, JSON.stringify(routines)) &&
           safeSet(STORAGE_KEYS.subjectMins, JSON.stringify(subjectMins)) &&
+          safeSet(STORAGE_KEYS.subjectLoad, JSON.stringify(subjectLoad)) &&
           safeSet(STORAGE_KEYS.templatesUser, JSON.stringify(templates)) &&
           safeSet(STORAGE_KEYS.meta, JSON.stringify({ revision, savedAt: snap.savedAt }));
         writeWindowNameBackup(snap); writeIDBSnapshot(snap);
@@ -471,6 +476,7 @@
         if (data.weeklyMemory && typeof data.weeklyMemory==="object") { weeklyMemory = data.weeklyMemory; applied = true; }
         if (data.routines && typeof data.routines==="object") { routines = { ...structuredClone(DEFAULT_ROUTINES), ...data.routines }; applied = true; }
         if (data.subjectMins && typeof data.subjectMins==="object") { subjectMins = { ...structuredClone(DEFAULT_SUBJECT_MINS), ...data.subjectMins }; applied = true; }
+        if (data.subjectLoad && typeof data.subjectLoad==="object") { subjectLoad = { ...structuredClone(DEFAULT_SUBJECT_LOAD), ...data.subjectLoad }; applied = true; }
         if (Array.isArray(data.templates)) { const norm = normalizeTemplates(data.templates); if (norm.length) { templates = norm; applied = true; } }
         return applied;
       }
@@ -478,11 +484,13 @@
       async function loadAll() {
         let recovered = false;
         const rawDays = safeGet(STORAGE_KEYS.days), rawMem = safeGet(STORAGE_KEYS.weeklyMemory), rawR = safeGet(STORAGE_KEYS.routines),
-              rawS = safeGet(STORAGE_KEYS.subjectMins), rawT = safeGet(STORAGE_KEYS.templatesUser)||safeGet(STORAGE_KEYS.templatesLegacy1)||safeGet(STORAGE_KEYS.templatesLegacy2), rawM = safeGet(STORAGE_KEYS.meta);
+              rawS = safeGet(STORAGE_KEYS.subjectMins), rawL = safeGet(STORAGE_KEYS.subjectLoad),
+              rawT = safeGet(STORAGE_KEYS.templatesUser)||safeGet(STORAGE_KEYS.templatesLegacy1)||safeGet(STORAGE_KEYS.templatesLegacy2), rawM = safeGet(STORAGE_KEYS.meta);
         if (rawDays) { try { daysData = JSON.parse(rawDays)||{}; recovered=true; } catch {} }
         if (rawMem) { try { weeklyMemory = JSON.parse(rawMem)||{}; recovered=true; } catch {} }
         if (rawR) { try { routines = { ...structuredClone(DEFAULT_ROUTINES), ...(JSON.parse(rawR)||{}) }; recovered=true; } catch {} }
         if (rawS) { try { subjectMins = { ...structuredClone(DEFAULT_SUBJECT_MINS), ...(JSON.parse(rawS)||{}) }; recovered=true; } catch {} }
+        if (rawL) { try { subjectLoad = { ...structuredClone(DEFAULT_SUBJECT_LOAD), ...(JSON.parse(rawL)||{}) }; recovered=true; } catch {} }
         if (rawT) { try { const norm = normalizeTemplates(JSON.parse(rawT)); if (norm.length) { templates=norm; recovered=true; } } catch {} }
         if (rawM) { try { revision = Number(JSON.parse(rawM)?.revision)||0; } catch {} }
         const wn = readWindowNameBackup(); if (wn && (Number(wn.revision)||0)>=revision) { applySnapshotData(wn); revision=Math.max(revision,Number(wn.revision)||0); recovered=true; storageMode="recovered"; }
@@ -490,26 +498,36 @@
         if (!recovered) { storageMode = canUseLocalStorage()?"local+idb":"memory"; flushNow(); } else { if (storageMode==="loading") storageMode="recovered"; updateBadge(); }
       }
 
-      // 科目ごとの塊を崩さず、元の並び順をベースに「重い塊が2つ連続した時だけ」後ろの楽な塊を1つ挟む
+      // 科目ごとの塊を維持しつつ、重・中・軽の負荷がキツくならないように並べる
       function groupAndOrderBlocks(tasks) {
         const blocksMap = new Map();
         for (const t of tasks) {
           const subj = SUBJECTS.includes(t.subject) ? t.subject : "その他";
-          if (!blocksMap.has(subj)) blocksMap.set(subj, { subject: subj, items: [], heavy: HEAVY_SUBJECTS.has(subj) });
+          const load = subjectLoad[subj] || DEFAULT_SUBJECT_LOAD[subj] || "mid";
+          if (!blocksMap.has(subj)) blocksMap.set(subj, { subject: subj, items: [], load });
           blocksMap.get(subj).items.push(t);
         }
         const pool = [...blocksMap.values()];
         const orderedBlocks = [];
+        const isHard = (b) => b.load === "heavy" || b.load === "mid";
 
         while (pool.length > 0) {
           const b1 = orderedBlocks[orderedBlocks.length - 1];
           const b2 = orderedBlocks[orderedBlocks.length - 2];
-          const heavyStreak = b1 && b2 && b1.heavy && b2.heavy;
-
-          if (heavyStreak) {
-            const lightIdx = pool.findIndex((b) => !b.heavy);
+          // 重・中が2つ続いたら、後ろにある楽(light)を優先して挟む
+          const hardStreak = b1 && b2 && isHard(b1) && isHard(b2);
+          if (hardStreak) {
+            const lightIdx = pool.findIndex((b) => b.load === "light");
             if (lightIdx >= 0) {
               orderedBlocks.push(pool.splice(lightIdx, 1)[0]);
+              continue;
+            }
+          }
+          // heavy が連続するのを避ける（mid か light が後ろにあれば優先）
+          if (b1 && b1.load === "heavy") {
+            const altIdx = pool.findIndex((b) => b.load !== "heavy");
+            if (altIdx >= 0 && pool.some((b) => b.load === "heavy")) {
+              orderedBlocks.push(pool.splice(altIdx, 1)[0]);
               continue;
             }
           }
@@ -569,7 +587,7 @@
         const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
         const overflow = rebuildTimelineFromTasks(day, taskOrder, true);
         scheduleSave(); render();
-        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "科目塊を維持したまま調整しました"));
+        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "負荷バランスを考えて並べました"));
       }
 
       function moveTaskInDay(taskId, dir) {
@@ -687,7 +705,19 @@
         const r = routines[modalPreset] || DEFAULT_ROUTINES.weekday_no_juku;
         getEl("routine-wake").value = r.wake||"06:30"; getEl("routine-sleep").value = r.sleep||"23:30";
         getEl("routine-fixed-list").innerHTML = (r.fixed||[]).map((f,i)=>`<div class="fixed-row" data-idx="${i}"><input type="time" class="fx-start" value="${escapeHtml(f.start||"09:00")}" /><input type="time" class="fx-end" value="${escapeHtml(f.end||"10:00")}" /><input type="text" class="fx-title" value="${escapeHtml(f.title||"")}" /><button class="btn btn-sm btn-danger fx-del" type="button">削除</button></div>`).join("");
-        getEl("subject-mins-grid").innerHTML = SUBJECTS.map((s)=>`<div><label for="subj-min-${s}">${s}（分）</label><input id="subj-min-${s}" class="subj-min-input" data-subj="${s}" type="number" min="5" max="360" step="5" value="${Number(subjectMins[s])||30}" /></div>`).join("");
+        getEl("subject-settings-grid").innerHTML = SUBJECTS.map((s)=>{
+          const load = subjectLoad[s] || DEFAULT_SUBJECT_LOAD[s] || "mid";
+          return `<div class="subj-card">
+            <label for="subj-min-${s}">${s}（分）</label>
+            <input id="subj-min-${s}" class="subj-min-input" data-subj="${s}" type="number" min="5" max="360" step="5" value="${Number(subjectMins[s])||30}" />
+            <label for="subj-load-${s}" style="margin-top:6px;">重さ</label>
+            <select id="subj-load-${s}" class="subj-load-input" data-subj="${s}">
+              <option value="heavy" ${load==="heavy"?"selected":""}>重い</option>
+              <option value="mid" ${load==="mid"?"selected":""}>中くらい</option>
+              <option value="light" ${load==="light"?"selected":""}>楽（クッション）</option>
+            </select>
+          </div>`;
+        }).join("");
       }
 
       function getFilteredTemplates() { return templates.filter((t)=>(tplFilterGroup==="all"||t.group===tplFilterGroup)&&(tplFilterSubject==="all"||t.subject===tplFilterSubject)); }
@@ -763,6 +793,7 @@
           const fixed=[...document.querySelectorAll("#routine-fixed-list .fixed-row")].map((r)=>({start:r.querySelector(".fx-start").value,end:r.querySelector(".fx-end").value,title:r.querySelector(".fx-title").value.trim()||"固定予定"}));
           routines[modalPreset]={wake:getEl("routine-wake").value||"06:30",sleep:getEl("routine-sleep").value||"23:30",fixed};
           document.querySelectorAll(".subj-min-input").forEach((i)=>{ subjectMins[i.dataset.subj]=Math.max(5,Number(i.value)||30); });
+          document.querySelectorAll(".subj-load-input").forEach((s)=>{ subjectLoad[s.dataset.subj]=s.value; });
           const cur=getEl("task-subject-input").value; if(subjectMins[cur]) getEl("task-mins-input").value=String(subjectMins[cur]);
           scheduleSave(); closeModal("routine-modal"); showToast("保存しました");
         });
