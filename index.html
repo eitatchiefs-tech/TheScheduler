@@ -70,9 +70,7 @@
 
     .week-mem-bar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 10px; }
     @media (max-width: 640px) { .week-mem-bar { grid-template-columns: repeat(4, 1fr); } }
-    .mem-chip {
-      border: 1px solid var(--border); border-radius: 9px; padding: 6px 7px; background: var(--surface-2); text-align: center;
-    }
+    .mem-chip { border: 1px solid var(--border); border-radius: 9px; padding: 6px 7px; background: var(--surface-2); text-align: center; }
     .mem-chip.low { background: #fff7ed; border-color: #fed7aa; }
     .mem-subj { font-size: 11px; font-weight: 800; }
     .mem-mins { font-size: 11px; color: var(--muted); font-weight: 700; }
@@ -85,7 +83,7 @@
     .task-main { flex: 1; min-width: 0; }
     .task-title { font-size: 13px; font-weight: 700; word-break: break-word; }
     .task-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; font-size: 11px; }
-    .move-btns { display: flex; flex-direction: column; gap: 2px; }
+    .move-btns { display: flex; gap: 3px; flex-shrink: 0; }
 
     .pill { padding: 2px 7px; border-radius: 999px; font-weight: 700; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
     .pill.grp-鉄緑 { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
@@ -104,10 +102,10 @@
     .cal-event {
       position: absolute; left: 6px; right: 6px; border-radius: 9px; padding: 4px 8px;
       overflow: hidden; display: flex; flex-direction: column; justify-content: center;
-      border: 1px solid rgba(15,23,42,0.12); box-shadow: 0 2px 5px rgba(15,23,42,0.08); cursor: pointer;
+      border: 1px solid rgba(15,23,42,0.12); box-shadow: 0 2px 5px rgba(15,23,42,0.08); cursor: pointer; z-index: 2;
     }
-    .cal-event.fixed { background: #e2e8f0 !important; border-left: 5px solid #475569 !important; color: #1e293b !important; cursor: default; }
-    .cal-event.break { background: #dcfce7 !important; border: 1px dashed #16a34a !important; color: #166534 !important; cursor: default; padding: 0 8px; box-shadow: none; }
+    .cal-event.fixed { background: #e2e8f0 !important; border-left: 5px solid #475569 !important; color: #1e293b !important; cursor: default; z-index: 1; }
+    .cal-event.break { background: #dcfce7 !important; border: 1px dashed #16a34a !important; color: #166534 !important; cursor: default; padding: 0 8px; box-shadow: none; z-index: 1; }
 
     .subj-数学 { background: #dbeafe !important; border-left: 5px solid #2563eb !important; color: #1e3a8a !important; }
     .subj-数3  { background: #e0e7ff !important; border-left: 5px solid #4f46e5 !important; color: #312e81 !important; }
@@ -128,10 +126,10 @@
     .ev-tag.grp-鉄緑 { color: #3730a3; }
     .ev-tag.grp-学校 { color: #166534; }
     .ev-tag.grp-自習 { color: #9a3412; }
-    .ev-swap { display: inline-flex; gap: 2px; flex-shrink: 0; }
+    .ev-swap { display: inline-flex; gap: 3px; flex-shrink: 0; position: relative; z-index: 5; }
     .ev-swap button {
-      border: 1px solid rgba(15,23,42,0.2); background: rgba(255,255,255,0.9); color: #0f172a;
-      border-radius: 4px; font-size: 9px; font-weight: 800; padding: 0 4px; line-height: 1.4; cursor: pointer;
+      border: 1px solid rgba(15,23,42,0.25); background: #ffffff; color: #0f172a;
+      border-radius: 5px; font-size: 11px; font-weight: 900; padding: 1px 6px; line-height: 1.2; cursor: pointer;
     }
 
     .subj-mins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
@@ -183,7 +181,7 @@
           </div>
         </div>
 
-        <div class="muted" style="margin-bottom:4px;">1週間メモリ（直近7日の科目別分数・少ない科目を優先）</div>
+        <div class="muted" style="margin-bottom:4px;">1週間メモリ（直近7日の科目別分数・薄い科目の目印）</div>
         <div id="week-mem-bar" class="week-mem-bar"></div>
 
         <div class="row" style="margin-bottom: 10px;">
@@ -198,10 +196,10 @@
               <option value="sunday_event">日曜（予定あり）</option>
             </select>
           </div>
-          <div style="width: 145px;">
+          <div style="width: 155px;">
             <label for="order-mode-select">組み方</label>
             <select id="order-mode-select">
-              <option value="week_balance">1週間バランス＋鮮度</option>
+              <option value="cushion">重い続きに楽を挟む</option>
               <option value="manual">手組の順番のまま</option>
             </select>
           </div>
@@ -333,9 +331,9 @@
       const HOUR_PX = 72;
 
       const SUBJECTS = ["数学", "数3", "英語", "物理", "化学", "国語", "その他"];
+      const HEAVY_SUBJECTS = new Set(["数3", "数学", "英語"]);
       const DEFAULT_SUBJECT_MINS = { 数学: 45, 数3: 50, 英語: 40, 物理: 30, 化学: 30, 国語: 25, その他: 20 };
       const GROUP_SHORT = { 鉄緑: "鉄", 学校: "学", 自習: "自" };
-      const FRESHNESS_SCORE = { 鉄緑: 25, 学校: 15, 自習: 0 };
 
       const DEFAULT_TEMPLATES = [
         { id: "tpl-1", title: "4題解き直し", mins: 45, group: "自習", subject: "数学" },
@@ -355,7 +353,7 @@
 
       const memoryStore = new Map();
       let storageMode = "loading", dbPromise = null, flushTimer = null;
-      let daysData = {}, weeklyMemory = {}; // { "YYYY-MM-DD": { 数学: 45, ... } }
+      let daysData = {}, weeklyMemory = {};
       let routines = structuredClone(DEFAULT_ROUTINES);
       let subjectMins = structuredClone(DEFAULT_SUBJECT_MINS);
       let templates = structuredClone(DEFAULT_TEMPLATES);
@@ -403,7 +401,6 @@
         }));
       }
 
-      // 完了タスクの分数を1週間メモリに反映
       function syncWeeklyMemoryForKey(key) {
         const day = daysData[key];
         if (!day) return;
@@ -419,9 +416,8 @@
 
       function getWeeklyTotals(excludeKey = null) {
         const totals = Object.fromEntries(SUBJECTS.map((s)=>[s,0]));
-        const keys = new Set();
-        for (let i = -6; i <= 1; i++) keys.add(getDateKey(i));
-        for (const k of keys) {
+        for (let i = -6; i <= 1; i++) {
+          const k = getDateKey(i);
           if (k === excludeKey) continue;
           const m = weeklyMemory[k];
           if (!m) continue;
@@ -460,7 +456,7 @@
       function ensureDayState(key) {
         if (!daysData[key]) {
           const d = new Date(key+"T00:00:00").getDay();
-          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"week_balance", breakMins:10, tasks:[], schedule:[] };
+          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"cushion", breakMins:10, tasks:[], schedule:[] };
         }
         return daysData[key];
       }
@@ -492,38 +488,37 @@
         if (!recovered) { storageMode = canUseLocalStorage()?"local+idb":"memory"; flushNow(); } else { if (storageMode==="loading") storageMode="recovered"; updateBadge(); }
       }
 
-      // ポイント2（分数＋鮮度）＆ポイント4（1週間の穴埋め）メインの並び替え
-      function orderTasksWithWeekMemory(tasks, key) {
+      // 元の順番を尊重しつつ、重い科目（数3・数学・英語）が2つ続いたときだけ後ろの楽な科目を1つ挟む
+      function cushionHeavyStreaks(tasks, key) {
+        const pool = [...tasks];
+        const result = [];
         const weekTotals = getWeeklyTotals(key);
-        const todayMins = Object.fromEntries(SUBJECTS.map((s)=>[s,0]));
-        const remaining = tasks.map((t, idx) => {
-          const subj = SUBJECTS.includes(t.subject) ? t.subject : "その他";
-          const mins = Math.max(5, Number(t.mins) || Number(subjectMins[subj]) || 30);
-          return { task: t, subj, mins, manualIdx: idx };
-        });
+        const isHeavy = (t) => HEAVY_SUBJECTS.has(t.subject);
 
-        const ordered = [];
-        let lastSubj = null;
+        while (pool.length > 0) {
+          const prev1 = result[result.length - 1];
+          const prev2 = result[result.length - 2];
+          const heavyStreak = prev1 && prev2 && isHeavy(prev1) && isHeavy(prev2);
 
-        while (remaining.length > 0) {
-          remaining.sort((a, b) => {
-            const score = (x) => {
-              const mem = (weekTotals[x.subj] || 0) + (todayMins[x.subj] || 0);
-              const holeBonus = Math.max(0, 600 - mem) * 0.4; // 1週間の穴が大きいほど高い
-              const freshBonus = FRESHNESS_SCORE[x.task.group] || 0;
-              const carryBonus = x.task.carried ? 40 : 0;
-              const sameSubjPenalty = x.subj === lastSubj ? -180 : 0;
-              const manualTieBreak = -x.manualIdx * 0.2;
-              return holeBonus + freshBonus + carryBonus + sameSubjPenalty + manualTieBreak;
-            };
-            return score(b) - score(a);
-          });
-          const picked = remaining.shift();
-          ordered.push(picked.task);
-          todayMins[picked.subj] = (todayMins[picked.subj] || 0) + picked.mins;
-          lastSubj = picked.subj;
+          if (heavyStreak) {
+            // 後ろにある楽な科目を探す（1週間メモリで薄い科目があれば少し優先）
+            let bestIdx = -1;
+            let bestScore = Infinity;
+            for (let i = 0; i < pool.length; i++) {
+              if (!isHeavy(pool[i])) {
+                const mem = weekTotals[pool[i].subject] || 0;
+                const score = mem + i * 2;
+                if (score < bestScore) { bestScore = score; bestIdx = i; }
+              }
+            }
+            if (bestIdx >= 0) {
+              result.push(pool.splice(bestIdx, 1)[0]);
+              continue;
+            }
+          }
+          result.push(pool.shift());
         }
-        return ordered;
+        return result;
       }
 
       function rebuildTimelineFromTasks(day, taskOrder) {
@@ -568,13 +563,13 @@
         const key = getActiveKey();
         const day = ensureDayState(key);
         day.breakMins = Number(getEl("break-select").value) || 0;
-        day.orderMode = getEl("order-mode-select").value || "week_balance";
+        day.orderMode = getEl("order-mode-select").value || "cushion";
 
         const pending = day.tasks.filter((t)=>!t.done);
-        const taskOrder = day.orderMode === "manual" ? pending : orderTasksWithWeekMemory(pending, key);
+        const taskOrder = day.orderMode === "manual" ? pending : cushionHeavyStreaks(pending, key);
         const overflow = rebuildTimelineFromTasks(day, taskOrder);
         scheduleSave(); render();
-        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "1週間メモリ基準で生成しました"));
+        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "重い続きに楽な科目を挟んで生成しました"));
       }
 
       function moveTaskInDay(taskId, dir) {
@@ -584,11 +579,8 @@
         const j = i + dir;
         if (i < 0 || j < 0 || j >= day.tasks.length) return;
         [day.tasks[i], day.tasks[j]] = [day.tasks[j], day.tasks[i]];
-        // タイムテーブル上のタスク順も連動して入れ替え
-        const pendingIds = day.tasks.filter((t)=>!t.done).map((t)=>t.id);
-        const taskMap = new Map(day.tasks.map((t)=>[t.id, t]));
-        const ordered = pendingIds.map((id)=>taskMap.get(id)).filter(Boolean);
-        if (day.schedule?.length) rebuildTimelineFromTasks(day, ordered);
+        const pending = day.tasks.filter((t)=>!t.done);
+        if (day.schedule?.length) rebuildTimelineFromTasks(day, pending);
         scheduleSave(); render();
       }
 
@@ -622,7 +614,7 @@
         let eventsHtml = `<div class="cal-canvas" style="height:${Math.max(12,endHour-startHour)*HOUR_PX}px;">`;
         for (const b of sched) {
           const top = ((b.start-startMins)/60)*HOUR_PX;
-          const height = Math.max(b.type==="break"?20:30, ((b.end-b.start)/60)*HOUR_PX);
+          const height = Math.max(b.type==="break"?20:32, ((b.end-b.start)/60)*HOUR_PX);
           const timeRange = `(${fromMins(b.start)}〜${fromMins(b.end)})`;
           if (b.type==="break"||b.type==="fixed") {
             eventsHtml += `<div class="cal-event ${b.type}" style="top:${top}px;height:${height}px;"><div class="ev-row"><span class="ev-title">${escapeHtml(b.title)}</span><span class="ev-time">${timeRange}</span></div></div>`;
@@ -642,7 +634,7 @@
                     <button type="button" class="ev-dn" title="後へ">↓</button>
                   </div>
                 </div>
-                ${height>=32?`<div class="ev-time">${timeRange} ・ ${b.end-b.start}分</div>`:""}
+                ${height>=34?`<div class="ev-time">${timeRange} ・ ${b.end-b.start}分</div>`:""}
               </div>`;
           }
         }
@@ -658,7 +650,7 @@
         const doneCount = day.tasks.filter((t)=>t.done).length;
         getEl("active-stats").textContent = `${day.tasks.length}件（完了 ${doneCount}）/ ${totalMins}分`;
         getEl("preset-select").value = day.preset;
-        getEl("order-mode-select").value = day.orderMode || "week_balance";
+        getEl("order-mode-select").value = day.orderMode || "cushion";
         getEl("break-select").value = String(day.breakMins ?? 10);
         renderWeekMemory();
 
@@ -676,8 +668,8 @@
               </div>
             </div>
             <div class="move-btns">
-              <button class="btn btn-sm task-up" type="button">↑</button>
-              <button class="btn btn-sm task-dn" type="button">↓</button>
+              <button class="btn btn-sm task-up" type="button" title="前へ">↑</button>
+              <button class="btn btn-sm task-dn" type="button" title="後へ">↓</button>
             </div>
             <button class="btn btn-sm btn-danger del-task-btn" type="button">削除</button>
           </div>`).join("") : `<div class="muted">タスクがありません。追加するか「定番から追加」を押してください。</div>`;
