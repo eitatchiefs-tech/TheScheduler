@@ -181,7 +181,7 @@
           </div>
         </div>
 
-        <div class="muted" style="margin-bottom:4px;">1週間メモリ（直近7日の科目別分数・薄い科目の目印）</div>
+        <div class="muted" style="margin-bottom:4px;">1週間メモリ（直近7日の科目別分数・同重さ同士の微調整に使用）</div>
         <div id="week-mem-bar" class="week-mem-bar"></div>
 
         <div class="row" style="margin-bottom: 10px;">
@@ -196,10 +196,10 @@
               <option value="sunday_event">日曜（予定あり）</option>
             </select>
           </div>
-          <div style="width: 155px;">
+          <div style="width: 175px;">
             <label for="order-mode-select">組み方</label>
             <select id="order-mode-select">
-              <option value="cushion">重い続きに楽を挟む</option>
+              <option value="cushion_blocks">科目を固めて楽な順で並べる</option>
               <option value="manual">手組の順番のまま</option>
             </select>
           </div>
@@ -456,7 +456,7 @@
       function ensureDayState(key) {
         if (!daysData[key]) {
           const d = new Date(key+"T00:00:00").getDay();
-          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"cushion", breakMins:10, tasks:[], schedule:[] };
+          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"cushion_blocks", breakMins:10, tasks:[], schedule:[] };
         }
         return daysData[key];
       }
@@ -488,37 +488,36 @@
         if (!recovered) { storageMode = canUseLocalStorage()?"local+idb":"memory"; flushNow(); } else { if (storageMode==="loading") storageMode="recovered"; updateBadge(); }
       }
 
-      // 元の順番を尊重しつつ、重い科目（数3・数学・英語）が2つ続いたときだけ後ろの楽な科目を1つ挟む
-      function cushionHeavyStreaks(tasks, key) {
-        const pool = [...tasks];
-        const result = [];
-        const weekTotals = getWeeklyTotals(key);
-        const isHeavy = (t) => HEAVY_SUBJECTS.has(t.subject);
-
-        while (pool.length > 0) {
-          const prev1 = result[result.length - 1];
-          const prev2 = result[result.length - 2];
-          const heavyStreak = prev1 && prev2 && isHeavy(prev1) && isHeavy(prev2);
-
-          if (heavyStreak) {
-            // 後ろにある楽な科目を探す（1週間メモリで薄い科目があれば少し優先）
-            let bestIdx = -1;
-            let bestScore = Infinity;
-            for (let i = 0; i < pool.length; i++) {
-              if (!isHeavy(pool[i])) {
-                const mem = weekTotals[pool[i].subject] || 0;
-                const score = mem + i * 2;
-                if (score < bestScore) { bestScore = score; bestIdx = i; }
-              }
-            }
-            if (bestIdx >= 0) {
-              result.push(pool.splice(bestIdx, 1)[0]);
-              continue;
-            }
-          }
-          result.push(pool.shift());
+      // 科目ごとの塊（ブロック）を維持したまま、しんどくない順番に並べる
+      function groupAndOrderBlocks(tasks, key) {
+        const blocksMap = new Map();
+        for (const t of tasks) {
+          const subj = SUBJECTS.includes(t.subject) ? t.subject : "その他";
+          if (!blocksMap.has(subj)) blocksMap.set(subj, { subject: subj, items: [], heavy: HEAVY_SUBJECTS.has(subj) });
+          blocksMap.get(subj).items.push(t);
         }
-        return result;
+        const weekTotals = getWeeklyTotals(key);
+        const blocks = [...blocksMap.values()];
+
+        const heavyBlocks = blocks.filter((b) => b.heavy).sort((a,b) => (weekTotals[a.subject]||0) - (weekTotals[b.subject]||0));
+        const lightBlocks = blocks.filter((b) => !b.heavy).sort((a,b) => (weekTotals[a.subject]||0) - (weekTotals[b.subject]||0));
+
+        // 重い塊が2つ続かないように、間に楽な塊を挟む（塊の中身はそのまま）
+        const orderedBlocks = [];
+        let hIdx = 0, lIdx = 0, heavyStreak = 0;
+        while (hIdx < heavyBlocks.length || lIdx < lightBlocks.length) {
+          if (heavyStreak >= 2 && lIdx < lightBlocks.length) {
+            orderedBlocks.push(lightBlocks[lIdx++]);
+            heavyStreak = 0;
+          } else if (hIdx < heavyBlocks.length) {
+            orderedBlocks.push(heavyBlocks[hIdx++]);
+            heavyStreak += 1;
+          } else {
+            orderedBlocks.push(lightBlocks[lIdx++]);
+            heavyStreak = 0;
+          }
+        }
+        return orderedBlocks.flatMap((b) => b.items);
       }
 
       function rebuildTimelineFromTasks(day, taskOrder) {
@@ -563,13 +562,13 @@
         const key = getActiveKey();
         const day = ensureDayState(key);
         day.breakMins = Number(getEl("break-select").value) || 0;
-        day.orderMode = getEl("order-mode-select").value || "cushion";
+        day.orderMode = getEl("order-mode-select").value || "cushion_blocks";
 
         const pending = day.tasks.filter((t)=>!t.done);
-        const taskOrder = day.orderMode === "manual" ? pending : cushionHeavyStreaks(pending, key);
+        const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending, key);
         const overflow = rebuildTimelineFromTasks(day, taskOrder);
         scheduleSave(); render();
-        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "重い続きに楽な科目を挟んで生成しました"));
+        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "科目を固めて楽な順に並べました"));
       }
 
       function moveTaskInDay(taskId, dir) {
@@ -650,7 +649,7 @@
         const doneCount = day.tasks.filter((t)=>t.done).length;
         getEl("active-stats").textContent = `${day.tasks.length}件（完了 ${doneCount}）/ ${totalMins}分`;
         getEl("preset-select").value = day.preset;
-        getEl("order-mode-select").value = day.orderMode || "cushion";
+        getEl("order-mode-select").value = day.orderMode || "cushion_blocks";
         getEl("break-select").value = String(day.breakMins ?? 10);
         renderWeekMemory();
 
