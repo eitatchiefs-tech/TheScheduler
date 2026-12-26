@@ -65,7 +65,7 @@
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
 
-    .grid-form { display: grid; grid-template-columns: 1.5fr 0.7fr 0.85fr 0.9fr auto; gap: 7px; align-items: end; }
+    .grid-form { display: grid; grid-template-columns: 1.6fr 0.65fr 0.85fr 0.75fr auto; gap: 7px; align-items: end; }
     @media (max-width: 700px) { .grid-form { grid-template-columns: 1fr 1fr; } .grid-form .span-2 { grid-column: span 2; } }
 
     .week-mem-bar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 10px; }
@@ -89,6 +89,9 @@
     .pill.grp-鉄緑 { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
     .pill.grp-学校 { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
     .pill.grp-自習 { background: #fff7ed; color: #9a3412; border-color: #fed7aa; }
+    .pill.load-heavy { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .pill.load-mid { background: #f8fafc; color: #475569; border-color: #cbd5e1; }
+    .pill.load-light { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
 
     .legend { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; font-size: 11px; font-weight: 700; }
     .legend-item { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(15,23,42,0.12); }
@@ -134,8 +137,6 @@
       border-radius: 5px; font-size: 11px; font-weight: 900; padding: 1px 6px; line-height: 1.2; cursor: pointer;
     }
 
-    .subj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
-    .subj-card { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: var(--surface-2); }
     .modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,0.45); display: none; align-items: center; justify-content: center; padding: 14px; }
     .modal-backdrop.open { display: flex; }
     .modal { width: 100%; max-width: 740px; max-height: 88vh; overflow-y: auto; background: var(--surface); border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(15,23,42,0.25); padding: 16px; }
@@ -161,7 +162,7 @@
       </div>
       <div class="header-actions">
         <button id="toggle-panel-btn" class="btn btn-sm" type="button">工程パネルを隠す</button>
-        <button id="open-routine-btn" class="btn btn-sm" type="button">生活時間・科目設定</button>
+        <button id="open-routine-btn" class="btn btn-sm" type="button">生活時間</button>
         <button id="open-templates-btn" class="btn btn-sm" type="button">定番タスク</button>
         <button id="export-json-btn" class="btn btn-sm" type="button">JSON書出</button>
         <button id="import-json-btn" class="btn btn-sm" type="button">JSON読込</button>
@@ -202,7 +203,7 @@
           <div style="width: 195px;">
             <label for="order-mode-select">組み方</label>
             <select id="order-mode-select">
-              <option value="cushion_blocks">科目塊を維持（重い続きに楽を挟む）</option>
+              <option value="cushion_blocks">科目塊を維持（重い続きに軽を挟む）</option>
               <option value="manual">手組の順番のまま</option>
             </select>
           </div>
@@ -217,8 +218,8 @@
           </div>
         </div>
 
-        <div class="grid-form" style="margin-bottom: 10px;">
-          <div class="span-2"><label for="task-title-input">タスク追加</label><input id="task-title-input" type="text" placeholder="例：積分演習 / 英文法" /></div>
+        <div class="grid-form" style="margin-bottom: 8px;">
+          <div class="span-2"><label for="task-title-input">工程を追加</label><input id="task-title-input" type="text" placeholder="例：積分演習 / 英文法" /></div>
           <div><label for="task-mins-input">分</label><input id="task-mins-input" type="number" min="5" max="360" step="5" value="45" /></div>
           <div>
             <label for="task-group-input">区分</label>
@@ -229,8 +230,15 @@
 
         <div class="row" style="margin-bottom: 10px;">
           <div style="width: 115px;">
-            <select id="task-subject-input">
+            <select id="task-subject-input" aria-label="教科">
               <option value="数学">数学</option><option value="数3">数3</option><option value="英語">英語</option><option value="物理">物理</option><option value="化学">化学</option><option value="国語">国語</option><option value="その他">その他</option>
+            </select>
+          </div>
+          <div style="width: 105px;">
+            <select id="task-load-input" aria-label="重さ">
+              <option value="mid" selected>中</option>
+              <option value="heavy">重</option>
+              <option value="light">軽</option>
             </select>
           </div>
           <button id="carryover-btn" class="btn btn-sm" type="button">未完了を繰越</button>
@@ -252,7 +260,7 @@
         <div class="legend">
           <span class="legend-item subj-数学">数学</span><span class="legend-item subj-数3">数3</span><span class="legend-item subj-英語">英語</span>
           <span class="legend-item subj-物理">物理</span><span class="legend-item subj-化学">化学</span><span class="legend-item subj-国語">国語</span>
-          <span class="legend-item subj-その他">その他</span><span class="legend-item" style="background:#fff;">鉄=鉄緑 / 学=学校 / 自=自習</span>
+          <span class="legend-item subj-その他">その他</span><span class="legend-item" style="background:#fff;">鉄=鉄緑 / 学=学校 / 自=自習 / 重・中・軽</span>
         </div>
         <div id="calendar-scroll" class="cal-scroll">
           <div id="calendar-grid" class="cal-grid"></div>
@@ -263,7 +271,7 @@
 
   <div id="routine-modal" class="modal-backdrop" aria-hidden="true">
     <div class="modal">
-      <div class="modal-header"><h3 class="modal-title">生活時間・科目ごとの時間＆重さ設定</h3><button class="btn btn-sm" data-close-modal="routine-modal" type="button">閉じる</button></div>
+      <div class="modal-header"><h3 class="modal-title">生活時間設定</h3><button class="btn btn-sm" data-close-modal="routine-modal" type="button">閉じる</button></div>
       <div class="preset-tabs" id="routine-preset-tabs">
         <button class="preset-tab active" data-preset="weekday_no_juku" type="button">平日(塾なし)</button>
         <button class="preset-tab" data-preset="weekday_juku" type="button">平日(塾あり)</button>
@@ -278,7 +286,6 @@
       </div>
       <div id="routine-fixed-list"></div>
       <div class="row" style="margin-top:8px;"><button id="add-fixed-btn" class="btn btn-sm" type="button">+ 固定予定を追加</button></div>
-      <div class="subj-grid" id="subject-settings-grid"></div>
       <div class="row" style="margin-top:12px; justify-content:flex-end;"><button id="save-routine-btn" class="btn btn-primary" type="button">確定して保存</button></div>
     </div>
   </div>
@@ -297,7 +304,10 @@
         <div class="row"><button id="tpl-save-btn" class="btn btn-primary btn-sm" type="button">登録</button><button id="tpl-cancel-btn" class="btn btn-sm hidden" type="button">取消</button></div>
       </div>
       <div class="row" style="margin-bottom:12px; justify-content:space-between;">
-        <div style="width:150px;"><label for="tpl-subject">教科</label><select id="tpl-subject"><option value="数学">数学</option><option value="数3">数3</option><option value="英語">英語</option><option value="物理">物理</option><option value="化学">化学</option><option value="国語">国語</option><option value="その他">その他</option></select></div>
+        <div class="row" style="gap:8px;">
+          <div style="width:140px;"><label for="tpl-subject">教科</label><select id="tpl-subject"><option value="数学">数学</option><option value="数3">数3</option><option value="英語">英語</option><option value="物理">物理</option><option value="化学">化学</option><option value="国語">国語</option><option value="その他">その他</option></select></div>
+          <div style="width:110px;"><label for="tpl-load">重さ</label><select id="tpl-load"><option value="mid" selected>中</option><option value="heavy">重</option><option value="light">軽</option></select></div>
+        </div>
         <button id="tpl-add-all-filtered" class="btn btn-sm" type="button">表示中を一括追加</button>
       </div>
       <div id="tpl-list"></div>
@@ -321,8 +331,6 @@
       const STORAGE_KEYS = {
         days: "study_scheduler_days_v1",
         routines: "study_scheduler_routines_v1",
-        subjectMins: "study_scheduler_subject_mins_v1",
-        subjectLoad: "study_scheduler_subject_load_v1",
         templatesUser: "study_scheduler_templates_user_v1",
         templatesLegacy1: "morning_focus_templates_v1",
         templatesLegacy2: "study_scheduler_templates_v1",
@@ -335,16 +343,17 @@
       const HOUR_PX = 72;
 
       const SUBJECTS = ["数学", "数3", "英語", "物理", "化学", "国語", "その他"];
-      const DEFAULT_SUBJECT_MINS = { 数学: 45, 数3: 50, 英語: 40, 物理: 35, 化学: 35, 国語: 25, その他: 20 };
-      // heavy: 重い / mid: 中くらい / light: 楽（クッション）
-      const DEFAULT_SUBJECT_LOAD = { 数学: "heavy", 数3: "heavy", 英語: "heavy", 物理: "mid", 化学: "mid", 国語: "light", その他: "light" };
+      const LOADS = ["heavy", "mid", "light"];
+      const LOAD_LABEL = { heavy: "重", mid: "中", light: "軽" };
       const GROUP_SHORT = { 鉄緑: "鉄", 学校: "学", 自習: "自" };
 
+      const normalizeLoad = (v) => (LOADS.includes(v) ? v : "mid");
+
       const DEFAULT_TEMPLATES = [
-        { id: "tpl-1", title: "4題解き直し", mins: 45, group: "自習", subject: "数学" },
-        { id: "tpl-2", title: "演習", mins: 50, group: "鉄緑", subject: "数3" },
-        { id: "tpl-3", title: "和訳・リスニング", mins: 40, group: "鉄緑", subject: "英語" },
-        { id: "tpl-4", title: "古文単語・ミニテスト復習", mins: 20, group: "学校", subject: "国語" }
+        { id: "tpl-1", title: "4題解き直し", mins: 45, group: "自習", subject: "数学", load: "heavy" },
+        { id: "tpl-2", title: "演習", mins: 50, group: "鉄緑", subject: "数3", load: "heavy" },
+        { id: "tpl-3", title: "和訳・リスニング", mins: 40, group: "鉄緑", subject: "英語", load: "heavy" },
+        { id: "tpl-4", title: "古文単語・ミニテスト復習", mins: 20, group: "学校", subject: "国語", load: "light" }
       ];
 
       const DEFAULT_ROUTINES = {
@@ -360,8 +369,6 @@
       let storageMode = "loading", dbPromise = null, flushTimer = null;
       let daysData = {}, weeklyMemory = {};
       let routines = structuredClone(DEFAULT_ROUTINES);
-      let subjectMins = structuredClone(DEFAULT_SUBJECT_MINS);
-      let subjectLoad = structuredClone(DEFAULT_SUBJECT_LOAD);
       let templates = structuredClone(DEFAULT_TEMPLATES);
       let activeTab = "today", modalPreset = "weekday_no_juku", editingTemplateId = null;
       let tplFilterGroup = "all", tplFilterSubject = "all", panelCollapsed = false, revision = 0;
@@ -403,7 +410,9 @@
         if (!Array.isArray(list)) return [];
         return list.filter((t)=>t && typeof t.title==="string" && t.title.trim()).map((t,i)=>({
           id:String(t.id||`tpl-${Date.now()}-${i}`), title:t.title.trim(), mins:Math.max(5,Number(t.mins)||30),
-          group:["自習","鉄緑","学校"].includes(t.group)?t.group:"自習", subject:SUBJECTS.includes(t.subject)?t.subject:"その他"
+          group:["自習","鉄緑","学校"].includes(t.group)?t.group:"自習",
+          subject:SUBJECTS.includes(t.subject)?t.subject:"その他",
+          load:normalizeLoad(t.load)
         }));
       }
 
@@ -432,7 +441,7 @@
         return totals;
       }
 
-      function buildSnapshot() { return { revision, daysData, weeklyMemory, routines, subjectMins, subjectLoad, templates, savedAt: Date.now() }; }
+      function buildSnapshot() { return { revision, daysData, weeklyMemory, routines, templates, savedAt: Date.now() }; }
 
       function updateBadge() {
         const b = getEl("storage-badge"); b.classList.remove("ok","warn");
@@ -450,8 +459,6 @@
           safeSet(STORAGE_KEYS.days, JSON.stringify(daysData)) &&
           safeSet(STORAGE_KEYS.weeklyMemory, JSON.stringify(weeklyMemory)) &&
           safeSet(STORAGE_KEYS.routines, JSON.stringify(routines)) &&
-          safeSet(STORAGE_KEYS.subjectMins, JSON.stringify(subjectMins)) &&
-          safeSet(STORAGE_KEYS.subjectLoad, JSON.stringify(subjectLoad)) &&
           safeSet(STORAGE_KEYS.templatesUser, JSON.stringify(templates)) &&
           safeSet(STORAGE_KEYS.meta, JSON.stringify({ revision, savedAt: snap.savedAt }));
         writeWindowNameBackup(snap); writeIDBSnapshot(snap);
@@ -475,8 +482,6 @@
         if (incomingDays && typeof incomingDays==="object") { daysData = incomingDays; applied = true; }
         if (data.weeklyMemory && typeof data.weeklyMemory==="object") { weeklyMemory = data.weeklyMemory; applied = true; }
         if (data.routines && typeof data.routines==="object") { routines = { ...structuredClone(DEFAULT_ROUTINES), ...data.routines }; applied = true; }
-        if (data.subjectMins && typeof data.subjectMins==="object") { subjectMins = { ...structuredClone(DEFAULT_SUBJECT_MINS), ...data.subjectMins }; applied = true; }
-        if (data.subjectLoad && typeof data.subjectLoad==="object") { subjectLoad = { ...structuredClone(DEFAULT_SUBJECT_LOAD), ...data.subjectLoad }; applied = true; }
         if (Array.isArray(data.templates)) { const norm = normalizeTemplates(data.templates); if (norm.length) { templates = norm; applied = true; } }
         return applied;
       }
@@ -484,13 +489,10 @@
       async function loadAll() {
         let recovered = false;
         const rawDays = safeGet(STORAGE_KEYS.days), rawMem = safeGet(STORAGE_KEYS.weeklyMemory), rawR = safeGet(STORAGE_KEYS.routines),
-              rawS = safeGet(STORAGE_KEYS.subjectMins), rawL = safeGet(STORAGE_KEYS.subjectLoad),
               rawT = safeGet(STORAGE_KEYS.templatesUser)||safeGet(STORAGE_KEYS.templatesLegacy1)||safeGet(STORAGE_KEYS.templatesLegacy2), rawM = safeGet(STORAGE_KEYS.meta);
         if (rawDays) { try { daysData = JSON.parse(rawDays)||{}; recovered=true; } catch {} }
         if (rawMem) { try { weeklyMemory = JSON.parse(rawMem)||{}; recovered=true; } catch {} }
         if (rawR) { try { routines = { ...structuredClone(DEFAULT_ROUTINES), ...(JSON.parse(rawR)||{}) }; recovered=true; } catch {} }
-        if (rawS) { try { subjectMins = { ...structuredClone(DEFAULT_SUBJECT_MINS), ...(JSON.parse(rawS)||{}) }; recovered=true; } catch {} }
-        if (rawL) { try { subjectLoad = { ...structuredClone(DEFAULT_SUBJECT_LOAD), ...(JSON.parse(rawL)||{}) }; recovered=true; } catch {} }
         if (rawT) { try { const norm = normalizeTemplates(JSON.parse(rawT)); if (norm.length) { templates=norm; recovered=true; } } catch {} }
         if (rawM) { try { revision = Number(JSON.parse(rawM)?.revision)||0; } catch {} }
         const wn = readWindowNameBackup(); if (wn && (Number(wn.revision)||0)>=revision) { applySnapshotData(wn); revision=Math.max(revision,Number(wn.revision)||0); recovered=true; storageMode="recovered"; }
@@ -498,14 +500,20 @@
         if (!recovered) { storageMode = canUseLocalStorage()?"local+idb":"memory"; flushNow(); } else { if (storageMode==="loading") storageMode="recovered"; updateBadge(); }
       }
 
-      // 科目ごとの塊を維持しつつ、重・中・軽の負荷がキツくならないように並べる
+      // 科目ごとの塊を維持しつつ、タスク個別の重さ（未指定は mid）で「重/中の続きに軽を挟む」
       function groupAndOrderBlocks(tasks) {
         const blocksMap = new Map();
         for (const t of tasks) {
           const subj = SUBJECTS.includes(t.subject) ? t.subject : "その他";
-          const load = subjectLoad[subj] || DEFAULT_SUBJECT_LOAD[subj] || "mid";
-          if (!blocksMap.has(subj)) blocksMap.set(subj, { subject: subj, items: [], load });
-          blocksMap.get(subj).items.push(t);
+          const load = normalizeLoad(t.load);
+          if (!blocksMap.has(subj)) {
+            blocksMap.set(subj, { subject: subj, items: [], load });
+          } else {
+            const blk = blocksMap.get(subj);
+            blk.items.push(t);
+            // 塊の重さは一番重いものに合わせる
+            if (load === "heavy" || (load === "mid" && blk.load === "light")) blk.load = load;
+          }
         }
         const pool = [...blocksMap.values()];
         const orderedBlocks = [];
@@ -514,16 +522,13 @@
         while (pool.length > 0) {
           const b1 = orderedBlocks[orderedBlocks.length - 1];
           const b2 = orderedBlocks[orderedBlocks.length - 2];
-          // 重・中が2つ続いたら、後ろにある楽(light)を優先して挟む
-          const hardStreak = b1 && b2 && isHard(b1) && isHard(b2);
-          if (hardStreak) {
+          if (b1 && b2 && isHard(b1) && isHard(b2)) {
             const lightIdx = pool.findIndex((b) => b.load === "light");
             if (lightIdx >= 0) {
               orderedBlocks.push(pool.splice(lightIdx, 1)[0]);
               continue;
             }
           }
-          // heavy が連続するのを避ける（mid か light が後ろにあれば優先）
           if (b1 && b1.load === "heavy") {
             const altIdx = pool.findIndex((b) => b.load !== "heavy");
             if (altIdx >= 0 && pool.some((b) => b.load === "heavy")) {
@@ -560,9 +565,9 @@
             const task = taskOrder[idx];
             const nextTask = taskOrder[idx + 1];
             const subj = SUBJECTS.includes(task.subject) ? task.subject : "その他";
-            const dur = Math.max(5, Number(task.mins) || Number(subjectMins[subj]) || 30);
+            const dur = Math.max(5, Number(task.mins) || 30);
             if (t + dur > gEnd) break;
-            timeline.push({ id:`blk-${task.id}`, taskId:task.id, type:"task", title:task.title, group:task.group||"自習", subject:subj, start:t, end:t+dur, done:false });
+            timeline.push({ id:`blk-${task.id}`, taskId:task.id, type:"task", title:task.title, group:task.group||"自習", subject:subj, load:normalizeLoad(task.load), start:t, end:t+dur, done:false });
             t += dur; idx += 1;
 
             const sameSubjNext = keepBlocks && nextTask && (nextTask.subject === task.subject);
@@ -587,7 +592,7 @@
         const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
         const overflow = rebuildTimelineFromTasks(day, taskOrder, true);
         scheduleSave(); render();
-        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "負荷バランスを考えて並べました"));
+        showToast(overflow ? "入りきらないタスクがあります" : (day.orderMode==="manual" ? "手組の順番で生成しました" : "重中軽バランスで並べました"));
       }
 
       function moveTaskInDay(taskId, dir) {
@@ -618,7 +623,7 @@
         const sched = (day.schedule||[]).map((b) => {
           if (!b.taskId) return b;
           const t = taskMap.get(b.taskId);
-          return t ? { ...b, done:!!t.done, group:t.group||b.group||"自習", subject:t.subject||b.subject||"その他" } : { ...b, done:false };
+          return t ? { ...b, done:!!t.done, group:t.group||b.group||"自習", subject:t.subject||b.subject||"その他", load:normalizeLoad(t.load) } : { ...b, done:false };
         });
         const routine = routines[day.preset] || DEFAULT_ROUTINES.weekday_no_juku;
         const startHour = Math.max(0, Math.floor(Math.min(toMins(routine.wake||"06:00"), 360)/60));
@@ -641,6 +646,7 @@
           } else {
             const subj = SUBJECTS.includes(b.subject)?b.subject:"その他";
             const grpShort = GROUP_SHORT[b.group]||"自";
+            const loadLabel = LOAD_LABEL[normalizeLoad(b.load)];
             const tIdx = taskBlocks.findIndex((x)=>x.id===b.id);
             const prevSame = tIdx > 0 && taskBlocks[tIdx-1].subject === subj && taskBlocks[tIdx-1].end === b.start;
             const nextSame = tIdx >= 0 && tIdx < taskBlocks.length-1 && taskBlocks[tIdx+1].subject === subj && taskBlocks[tIdx+1].start === b.end;
@@ -651,6 +657,7 @@
                   <div class="ev-main">
                     <span class="ev-tag grp-${escapeHtml(b.group)}">${grpShort}</span>
                     <span class="ev-tag">${escapeHtml(subj)}</span>
+                    <span class="ev-tag">${loadLabel}</span>
                     <span class="ev-title">${escapeHtml(b.title)}</span>
                   </div>
                   <div class="ev-swap">
@@ -679,7 +686,9 @@
         renderWeekMemory();
 
         const listEl = getEl("task-list");
-        listEl.innerHTML = day.tasks.length ? day.tasks.map((t) => `
+        listEl.innerHTML = day.tasks.length ? day.tasks.map((t) => {
+          const load = normalizeLoad(t.load);
+          return `
           <div class="task-item ${t.done?"done":""}" data-id="${escapeHtml(t.id)}">
             <input class="task-check" type="checkbox" ${t.done?"checked":""} />
             <div class="task-main">
@@ -687,6 +696,7 @@
               <div class="task-meta">
                 <span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span>
                 <span class="pill">${escapeHtml(t.subject)}</span>
+                <span class="pill load-${load}">${LOAD_LABEL[load]}</span>
                 <span class="pill">${Number(t.mins)||30}分</span>
                 ${t.carried?`<span class="pill">繰越</span>`:""}
               </div>
@@ -696,7 +706,8 @@
               <button class="btn btn-sm task-dn" type="button" title="後へ">↓</button>
             </div>
             <button class="btn btn-sm btn-danger del-task-btn" type="button">削除</button>
-          </div>`).join("") : `<div class="muted">タスクがありません。追加するか「定番から追加」を押してください。</div>`;
+          </div>`;
+        }).join("") : `<div class="muted">タスクがありません。追加するか「定番から追加」を押してください。</div>`;
         renderCalendar(day);
       }
 
@@ -705,29 +716,19 @@
         const r = routines[modalPreset] || DEFAULT_ROUTINES.weekday_no_juku;
         getEl("routine-wake").value = r.wake||"06:30"; getEl("routine-sleep").value = r.sleep||"23:30";
         getEl("routine-fixed-list").innerHTML = (r.fixed||[]).map((f,i)=>`<div class="fixed-row" data-idx="${i}"><input type="time" class="fx-start" value="${escapeHtml(f.start||"09:00")}" /><input type="time" class="fx-end" value="${escapeHtml(f.end||"10:00")}" /><input type="text" class="fx-title" value="${escapeHtml(f.title||"")}" /><button class="btn btn-sm btn-danger fx-del" type="button">削除</button></div>`).join("");
-        getEl("subject-settings-grid").innerHTML = SUBJECTS.map((s)=>{
-          const load = subjectLoad[s] || DEFAULT_SUBJECT_LOAD[s] || "mid";
-          return `<div class="subj-card">
-            <label for="subj-min-${s}">${s}（分）</label>
-            <input id="subj-min-${s}" class="subj-min-input" data-subj="${s}" type="number" min="5" max="360" step="5" value="${Number(subjectMins[s])||30}" />
-            <label for="subj-load-${s}" style="margin-top:6px;">重さ</label>
-            <select id="subj-load-${s}" class="subj-load-input" data-subj="${s}">
-              <option value="heavy" ${load==="heavy"?"selected":""}>重い</option>
-              <option value="mid" ${load==="mid"?"selected":""}>中くらい</option>
-              <option value="light" ${load==="light"?"selected":""}>楽（クッション）</option>
-            </select>
-          </div>`;
-        }).join("");
       }
 
       function getFilteredTemplates() { return templates.filter((t)=>(tplFilterGroup==="all"||t.group===tplFilterGroup)&&(tplFilterSubject==="all"||t.subject===tplFilterSubject)); }
       function renderTemplatesModal() {
         const list = getFilteredTemplates();
-        getEl("tpl-list").innerHTML = list.length ? list.map((t)=>`
+        getEl("tpl-list").innerHTML = list.length ? list.map((t)=>{
+          const load = normalizeLoad(t.load);
+          return `
           <div class="tpl-row" data-id="${escapeHtml(t.id)}">
-            <div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:13px;">${escapeHtml(t.title)}</div><div class="task-meta"><span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span><span class="pill">${escapeHtml(t.subject)}</span><span class="pill">${t.mins}分</span></div></div>
+            <div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:13px;">${escapeHtml(t.title)}</div><div class="task-meta"><span class="pill grp-${escapeHtml(t.group)}">${escapeHtml(t.group)}</span><span class="pill">${escapeHtml(t.subject)}</span><span class="pill load-${load}">${LOAD_LABEL[load]}</span><span class="pill">${t.mins}分</span></div></div>
             <div class="row" style="gap:4px;"><button class="btn btn-sm btn-primary tpl-add-one" type="button">＋追加</button><button class="btn btn-sm tpl-edit" type="button">編集</button><button class="btn btn-sm btn-danger tpl-del" type="button">削除</button></div>
-          </div>`).join("") : `<div class="muted">該当する定番タスクはありません。</div>`;
+          </div>`;
+        }).join("") : `<div class="muted">該当する定番タスクはありません。</div>`;
       }
 
       const openModal = (id) => getEl(id).classList.add("open");
@@ -746,11 +747,11 @@
         getEl("break-select").addEventListener("change",(e)=>{ ensureDayState(getActiveKey()).breakMins=Number(e.target.value)||0; scheduleSave(); });
         getEl("generate-btn").addEventListener("click", generateSchedule);
 
-        getEl("task-subject-input").addEventListener("change",(e)=>{ const m=Number(subjectMins[e.target.value]); if(m>0) getEl("task-mins-input").value=String(m); });
         getEl("add-task-btn").addEventListener("click", () => {
           const title = getEl("task-title-input").value.trim(); if (!title) return;
           const subj = getEl("task-subject-input").value;
-          ensureDayState(getActiveKey()).tasks.push({ id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, title, mins:Math.max(5,Number(getEl("task-mins-input").value)||Number(subjectMins[subj])||30), group:getEl("task-group-input").value, subject:subj, done:false });
+          const load = normalizeLoad(getEl("task-load-input").value);
+          ensureDayState(getActiveKey()).tasks.push({ id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, title, mins:Math.max(5,Number(getEl("task-mins-input").value)||30), group:getEl("task-group-input").value, subject:subj, load, done:false });
           getEl("task-title-input").value=""; scheduleSave(); render();
         });
 
@@ -761,7 +762,7 @@
           const src = ensureDayState(srcKey), dst = ensureDayState(dstKey);
           const undone = src.tasks.filter((t)=>!t.done);
           if (!undone.length) { showToast("繰り越す未完了タスクがありません"); return; }
-          undone.forEach((t)=>dst.tasks.push({ ...t, id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, carried:true }));
+          undone.forEach((t)=>dst.tasks.push({ ...t, id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, load:normalizeLoad(t.load), carried:true }));
           scheduleSave(); render(); showToast(`${undone.length}件を繰り越しました`);
         });
 
@@ -792,23 +793,20 @@
         getEl("save-routine-btn").addEventListener("click",()=>{
           const fixed=[...document.querySelectorAll("#routine-fixed-list .fixed-row")].map((r)=>({start:r.querySelector(".fx-start").value,end:r.querySelector(".fx-end").value,title:r.querySelector(".fx-title").value.trim()||"固定予定"}));
           routines[modalPreset]={wake:getEl("routine-wake").value||"06:30",sleep:getEl("routine-sleep").value||"23:30",fixed};
-          document.querySelectorAll(".subj-min-input").forEach((i)=>{ subjectMins[i.dataset.subj]=Math.max(5,Number(i.value)||30); });
-          document.querySelectorAll(".subj-load-input").forEach((s)=>{ subjectLoad[s.dataset.subj]=s.value; });
-          const cur=getEl("task-subject-input").value; if(subjectMins[cur]) getEl("task-mins-input").value=String(subjectMins[cur]);
           scheduleSave(); closeModal("routine-modal"); showToast("保存しました");
         });
 
-        const openTpl=()=>{ editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); renderTemplatesModal(); openModal("templates-modal"); };
+        const openTpl=()=>{ editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); getEl("tpl-load").value="mid"; renderTemplatesModal(); openModal("templates-modal"); };
         getEl("open-templates-btn").addEventListener("click",openTpl); getEl("open-templates-btn-inline").addEventListener("click",openTpl);
         getEl("tpl-filter-group").addEventListener("change",(e)=>{ tplFilterGroup=e.target.value; renderTemplatesModal(); });
         getEl("tpl-filter-subject").addEventListener("change",(e)=>{ tplFilterSubject=e.target.value; renderTemplatesModal(); });
-        getEl("tpl-add-all-filtered").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); const l=getFilteredTemplates(); if(!l.length)return; l.forEach((t)=>d.tasks.push({id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,title:t.title,mins:t.mins,group:t.group,subject:t.subject,done:false})); scheduleSave(); render(); showToast(`${l.length}件追加`); });
-        getEl("tpl-save-btn").addEventListener("click",()=>{ const title=getEl("tpl-title").value.trim(); if(!title)return; const p={title,mins:Math.max(5,Number(getEl("tpl-mins").value)||30),group:getEl("tpl-group").value,subject:getEl("tpl-subject").value}; if(editingTemplateId){const i=templates.findIndex((t)=>t.id===editingTemplateId); if(i>=0)templates[i]={...templates[i],...p}; editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden");}else templates.push({id:`tpl-${Date.now()}`,...p}); getEl("tpl-title").value=""; scheduleSave(); renderTemplatesModal(); });
-        getEl("tpl-cancel-btn").addEventListener("click",()=>{ editingTemplateId=null; getEl("tpl-title").value=""; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); });
+        getEl("tpl-add-all-filtered").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); const l=getFilteredTemplates(); if(!l.length)return; l.forEach((t)=>d.tasks.push({id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,title:t.title,mins:t.mins,group:t.group,subject:t.subject,load:normalizeLoad(t.load),done:false})); scheduleSave(); render(); showToast(`${l.length}件追加`); });
+        getEl("tpl-save-btn").addEventListener("click",()=>{ const title=getEl("tpl-title").value.trim(); if(!title)return; const p={title,mins:Math.max(5,Number(getEl("tpl-mins").value)||30),group:getEl("tpl-group").value,subject:getEl("tpl-subject").value,load:normalizeLoad(getEl("tpl-load").value)}; if(editingTemplateId){const i=templates.findIndex((t)=>t.id===editingTemplateId); if(i>=0)templates[i]={...templates[i],...p}; editingTemplateId=null; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden");}else templates.push({id:`tpl-${Date.now()}`,...p}); getEl("tpl-title").value=""; getEl("tpl-load").value="mid"; scheduleSave(); renderTemplatesModal(); });
+        getEl("tpl-cancel-btn").addEventListener("click",()=>{ editingTemplateId=null; getEl("tpl-title").value=""; getEl("tpl-load").value="mid"; getEl("tpl-save-btn").textContent="登録"; getEl("tpl-cancel-btn").classList.add("hidden"); });
         getEl("tpl-list").addEventListener("click",(e)=>{
           const r=e.target.closest(".tpl-row"); if(!r)return; const tpl=templates.find((t)=>t.id===r.dataset.id); if(!tpl)return;
-          if(e.target.classList.contains("tpl-add-one")){ensureDayState(getActiveKey()).tasks.push({id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,title:tpl.title,mins:tpl.mins,group:tpl.group,subject:tpl.subject,done:false}); scheduleSave(); render(); showToast(`「${tpl.title}」を追加`);}
-          else if(e.target.classList.contains("tpl-edit")){editingTemplateId=tpl.id; getEl("tpl-title").value=tpl.title; getEl("tpl-mins").value=tpl.mins; getEl("tpl-group").value=tpl.group; getEl("tpl-subject").value=tpl.subject; getEl("tpl-save-btn").textContent="更新"; getEl("tpl-cancel-btn").classList.remove("hidden");}
+          if(e.target.classList.contains("tpl-add-one")){ensureDayState(getActiveKey()).tasks.push({id:`t-${Date.now()}-${Math.random().toString(36).slice(2,6)}`,title:tpl.title,mins:tpl.mins,group:tpl.group,subject:tpl.subject,load:normalizeLoad(tpl.load),done:false}); scheduleSave(); render(); showToast(`「${tpl.title}」を追加`);}
+          else if(e.target.classList.contains("tpl-edit")){editingTemplateId=tpl.id; getEl("tpl-title").value=tpl.title; getEl("tpl-mins").value=tpl.mins; getEl("tpl-group").value=tpl.group; getEl("tpl-subject").value=tpl.subject; getEl("tpl-load").value=normalizeLoad(tpl.load); getEl("tpl-save-btn").textContent="更新"; getEl("tpl-cancel-btn").classList.remove("hidden");}
           else if(e.target.classList.contains("tpl-del")){templates=templates.filter((t)=>t.id!==tpl.id); scheduleSave(); renderTemplatesModal();}
         });
 
@@ -828,7 +826,6 @@
 
       async function init() {
         bindEvents(); await loadAll();
-        const cur=getEl("task-subject-input").value; if(subjectMins[cur]) getEl("task-mins-input").value=String(subjectMins[cur]);
         render();
       }
       init();
