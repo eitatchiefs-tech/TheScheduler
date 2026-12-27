@@ -438,6 +438,11 @@
       const fromMins = (m) => { const c = Math.max(0,Math.floor(m)); return `${String(Math.floor(c/60)%24).padStart(2,"0")}:${String(c%60).padStart(2,"0")}`; };
       const getDateKey = (offset=0) => { const d = new Date(); d.setDate(d.getDate()+offset); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
       const getActiveKey = () => getDateKey(activeTab === "tomorrow" ? 1 : 0);
+      const getNowCeiledMins = (step = 5) => {
+        const now = new Date();
+        const raw = now.getHours() * 60 + now.getMinutes();
+        return Math.ceil(raw / step) * step;
+      };
 
       const showToast = (msg) => {
         const el = getEl("toast"); el.textContent = msg; el.classList.add("show");
@@ -599,13 +604,14 @@
         return orderedBlocks.flatMap((b) => b.items);
       }
 
-      function rebuildTimelineFromTasks(day, taskOrder, keepBlocks = true) {
+      function rebuildTimelineFromTasks(day, taskOrder, keepBlocks = true, options = {}) {
         const routine = routines[day.preset] || DEFAULT_ROUTINES.weekday_no_juku;
         const wake = toMins(routine.wake || "06:30");
         const sleep = toMins(routine.sleep || "23:30");
         const endLimit = sleep > wake ? sleep : sleep + 1440;
         const breakMins = Number(day.breakMins) || 0;
         const CAP_MINS = 90;
+        const minStartMins = Number.isFinite(options.minStartMins) ? options.minStartMins : wake;
 
         const fixedBlocks = (routine.fixed || [])
           .map((f) => ({ id:`fixed-${f.start}-${f.title}`, type:"fixed", title:f.title||"固定予定", start:toMins(f.start), end:toMins(f.end) }))
@@ -613,13 +619,20 @@
 
         const gaps = [];
         let cursor = wake;
-        for (const f of fixedBlocks) { if (f.start > cursor) gaps.push([cursor, Math.min(f.start, endLimit)]); cursor = Math.max(cursor, f.end); }
+        for (const f of fixedBlocks) {
+          if (f.start > cursor) gaps.push([cursor, Math.min(f.start, endLimit)]);
+          cursor = Math.max(cursor, f.end);
+        }
         if (cursor < endLimit) gaps.push([cursor, endLimit]);
+
+        const effectiveGaps = gaps
+          .map(([gStart, gEnd]) => [Math.max(gStart, minStartMins), gEnd])
+          .filter(([gStart, gEnd]) => gEnd > gStart);
 
         const timeline = fixedBlocks.map((f)=>({ ...f, done:false }));
         const remaining = [...taskOrder];
 
-        for (const [gStart, gEnd] of gaps) {
+        for (const [gStart, gEnd] of effectiveGaps) {
           let t = gStart;
           let streakSubj = null;
           let streakMins = 0;
@@ -684,13 +697,15 @@
 
         const pending = day.tasks.filter((t)=>!t.done);
         const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
-        const unplacedIds = rebuildTimelineFromTasks(day, taskOrder, true);
+        const minStartMins = activeTab === "today" ? getNowCeiledMins(5) : undefined;
+        const unplacedIds = rebuildTimelineFromTasks(day, taskOrder, true, { minStartMins });
         scheduleSave(); render();
         if (unplacedIds.length > 0) {
           const unplacedMins = day.tasks.filter((t) => unplacedIds.includes(t.id)).reduce((s, t) => s + (Number(t.mins) || 0), 0);
           showToast(`未配置 ${unplacedIds.length}件（計${unplacedMins}分）を下に表示しました`);
         } else {
-          showToast(day.orderMode==="manual" ? "手組の順番で生成しました" : "重さバランスで並べました");
+          const startLabel = minStartMins !== undefined ? `${fromMins(minStartMins)}以降で` : "";
+          showToast(day.orderMode==="manual" ? `${startLabel}手組の順番で生成しました` : `${startLabel}重さバランスで並べました`);
         }
       }
 
@@ -702,7 +717,10 @@
         if (i < 0 || j < 0 || j >= day.tasks.length) return;
         [day.tasks[i], day.tasks[j]] = [day.tasks[j], day.tasks[i]];
         const pending = day.tasks.filter((t)=>!t.done);
-        if (day.schedule?.length) rebuildTimelineFromTasks(day, pending, true);
+        if (day.schedule?.length) {
+          const minStartMins = activeTab === "today" ? getNowCeiledMins(5) : undefined;
+          rebuildTimelineFromTasks(day, pending, true, { minStartMins });
+        }
         scheduleSave(); render();
       }
 
@@ -921,7 +939,8 @@
           t.load = normalizeLoad(getEl("edit-task-load").value);
           if (day.schedule?.length) {
             const pending = day.tasks.filter((x) => !x.done);
-            rebuildTimelineFromTasks(day, day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending), true);
+            const minStartMins = activeTab === "today" ? getNowCeiledMins(5) : undefined;
+            rebuildTimelineFromTasks(day, day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending), true, { minStartMins });
           }
           editingTaskId = null;
           closeModal("edit-task-modal");
