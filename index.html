@@ -120,6 +120,14 @@
     .cal-hour-label { height: var(--hour-px); font-size: 11px; font-weight: 700; color: var(--muted); text-align: right; padding: 4px 6px 0 0; }
     .cal-canvas { position: relative; background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px); background-size: 100% var(--hour-px); }
 
+    .now-line {
+      position: absolute; left: 0; right: 0; height: 2px; background: #ef4444; z-index: 10; pointer-events: none;
+    }
+    .now-line::before {
+      content: "今"; position: absolute; left: 4px; top: -9px; font-size: 10px; font-weight: 900;
+      background: #ef4444; color: #fff; padding: 1px 4px; border-radius: 4px; line-height: 1.2;
+    }
+
     .cal-event {
       position: absolute; left: 6px; right: 6px; border-radius: 9px; padding: 4px 8px;
       overflow: hidden; display: flex; flex-direction: column; justify-content: center;
@@ -438,11 +446,8 @@
       const fromMins = (m) => { const c = Math.max(0,Math.floor(m)); return `${String(Math.floor(c/60)%24).padStart(2,"0")}:${String(c%60).padStart(2,"0")}`; };
       const getDateKey = (offset=0) => { const d = new Date(); d.setDate(d.getDate()+offset); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
       const getActiveKey = () => getDateKey(activeTab === "tomorrow" ? 1 : 0);
-      const getNowCeiledMins = (step = 5) => {
-        const now = new Date();
-        const raw = now.getHours() * 60 + now.getMinutes();
-        return Math.ceil(raw / step) * step;
-      };
+      const getNowMins = () => { const now = new Date(); return now.getHours() * 60 + now.getMinutes(); };
+      const getNowCeiledMins = (step = 5) => Math.ceil(getNowMins() / step) * step;
 
       const showToast = (msg) => {
         const el = getEl("toast"); el.textContent = msg; el.classList.add("show");
@@ -611,7 +616,8 @@
         const endLimit = sleep > wake ? sleep : sleep + 1440;
         const breakMins = Number(day.breakMins) || 0;
         const CAP_MINS = 90;
-        const minStartMins = Number.isFinite(options.minStartMins) ? options.minStartMins : wake;
+        const isToday = !!options.isToday;
+        const minStartMins = isToday ? Math.max(wake, Number(options.minStartMins) || getNowCeiledMins(5)) : wake;
 
         const fixedBlocks = (routine.fixed || [])
           .map((f) => ({ id:`fixed-${f.start}-${f.title}`, type:"fixed", title:f.title||"固定予定", start:toMins(f.start), end:toMins(f.end) }))
@@ -629,7 +635,11 @@
           .map(([gStart, gEnd]) => [Math.max(gStart, minStartMins), gEnd])
           .filter(([gStart, gEnd]) => gEnd > gStart);
 
-        const timeline = fixedBlocks.map((f)=>({ ...f, done:false }));
+        const visibleFixed = isToday
+          ? fixedBlocks.filter((f) => f.end > minStartMins).map((f) => ({ ...f, start: Math.max(f.start, minStartMins) }))
+          : fixedBlocks;
+
+        const timeline = visibleFixed.map((f)=>({ ...f, done:false }));
         const remaining = [...taskOrder];
 
         for (const [gStart, gEnd] of effectiveGaps) {
@@ -709,8 +719,9 @@
 
         const pending = day.tasks.filter((t)=>!t.done);
         const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
-        const minStartMins = activeTab === "today" ? getEffectiveAnchorForToday(day, true) : undefined;
-        const unplacedIds = rebuildTimelineFromTasks(day, taskOrder, true, { minStartMins });
+        const isToday = activeTab === "today";
+        const minStartMins = isToday ? getEffectiveAnchorForToday(day, true) : undefined;
+        const unplacedIds = rebuildTimelineFromTasks(day, taskOrder, true, { isToday, minStartMins });
         scheduleSave(); render();
         if (unplacedIds.length > 0) {
           const unplacedMins = day.tasks.filter((t) => unplacedIds.includes(t.id)).reduce((s, t) => s + (Number(t.mins) || 0), 0);
@@ -730,8 +741,9 @@
         [day.tasks[i], day.tasks[j]] = [day.tasks[j], day.tasks[i]];
         const pending = day.tasks.filter((t)=>!t.done);
         if (day.schedule?.length) {
-          const minStartMins = activeTab === "today" ? getEffectiveAnchorForToday(day, false) : undefined;
-          rebuildTimelineFromTasks(day, pending, true, { minStartMins });
+          const isToday = activeTab === "today";
+          const minStartMins = isToday ? getEffectiveAnchorForToday(day, false) : undefined;
+          rebuildTimelineFromTasks(day, pending, true, { isToday, minStartMins });
         }
         scheduleSave(); render();
       }
@@ -812,6 +824,12 @@
         hoursHtml += `</div>`;
 
         let eventsHtml = `<div class="cal-canvas" style="height:${Math.max(12,endHour-startHour)*HOUR_PX}px;">`;
+        if (activeTab === "today") {
+          const nowTop = ((getNowMins() - startMins) / 60) * HOUR_PX;
+          if (nowTop >= 0 && nowTop <= (endHour - startHour) * HOUR_PX) {
+            eventsHtml += `<div class="now-line" style="top:${nowTop}px;"></div>`;
+          }
+        }
         const taskBlocks = sched.filter((b)=>b.type==="task");
         for (let i = 0; i < sched.length; i++) {
           const b = sched[i];
@@ -850,7 +868,8 @@
         eventsHtml += `</div>`;
         gridEl.innerHTML = hoursHtml + eventsHtml;
         const unplacedCount = (day.unplacedIds || []).filter((id) => { const t = taskMap.get(id); return t && !t.done; }).length;
-        getEl("schedule-summary").textContent = sched.length ? `${sched.length}ブロック${unplacedCount ? ` / 未配置${unplacedCount}` : ""}` : "未生成";
+        const anchorNote = (activeTab === "today" && Number.isFinite(day.anchorStartMins)) ? ` / ${fromMins(day.anchorStartMins)}以降` : "";
+        getEl("schedule-summary").textContent = sched.length ? `${sched.length}ブロック${unplacedCount ? ` / 未配置${unplacedCount}` : ""}${anchorNote}` : "未生成";
       }
 
       function render() {
@@ -951,8 +970,9 @@
           t.load = normalizeLoad(getEl("edit-task-load").value);
           if (day.schedule?.length) {
             const pending = day.tasks.filter((x) => !x.done);
-            const minStartMins = activeTab === "today" ? getEffectiveAnchorForToday(day, false) : undefined;
-            rebuildTimelineFromTasks(day, day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending), true, { minStartMins });
+            const isToday = activeTab === "today";
+            const minStartMins = isToday ? getEffectiveAnchorForToday(day, false) : undefined;
+            rebuildTimelineFromTasks(day, day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending), true, { isToday, minStartMins });
           }
           editingTaskId = null;
           closeModal("edit-task-modal");
