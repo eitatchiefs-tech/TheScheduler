@@ -534,7 +534,7 @@
       function ensureDayState(key) {
         if (!daysData[key]) {
           const d = new Date(key+"T00:00:00").getDay();
-          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"cushion_blocks", breakMins:10, tasks:[], schedule:[], unplacedIds:[] };
+          daysData[key] = { preset: d===0?"sunday":d===6?"sat_no_juku":"weekday_no_juku", orderMode:"cushion_blocks", breakMins:10, tasks:[], schedule:[], unplacedIds:[], anchorStartMins:null };
         }
         if (!Array.isArray(daysData[key].unplacedIds)) daysData[key].unplacedIds = [];
         return daysData[key];
@@ -689,6 +689,18 @@
         return day.unplacedIds;
       }
 
+      function getEffectiveAnchorForToday(day, setNow = false) {
+        const nowCeiled = getNowCeiledMins(5);
+        if (setNow) {
+          day.anchorStartMins = nowCeiled;
+          return nowCeiled;
+        }
+        if (Number.isFinite(day.anchorStartMins)) {
+          return Math.max(day.anchorStartMins, nowCeiled);
+        }
+        return nowCeiled;
+      }
+
       function generateSchedule() {
         const key = getActiveKey();
         const day = ensureDayState(key);
@@ -697,7 +709,7 @@
 
         const pending = day.tasks.filter((t)=>!t.done);
         const taskOrder = day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending);
-        const minStartMins = activeTab === "today" ? getNowCeiledMins(5) : undefined;
+        const minStartMins = activeTab === "today" ? getEffectiveAnchorForToday(day, true) : undefined;
         const unplacedIds = rebuildTimelineFromTasks(day, taskOrder, true, { minStartMins });
         scheduleSave(); render();
         if (unplacedIds.length > 0) {
@@ -718,7 +730,7 @@
         [day.tasks[i], day.tasks[j]] = [day.tasks[j], day.tasks[i]];
         const pending = day.tasks.filter((t)=>!t.done);
         if (day.schedule?.length) {
-          const minStartMins = activeTab === "today" ? getNowCeiledMins(5) : undefined;
+          const minStartMins = activeTab === "today" ? getEffectiveAnchorForToday(day, false) : undefined;
           rebuildTimelineFromTasks(day, pending, true, { minStartMins });
         }
         scheduleSave(); render();
@@ -939,7 +951,7 @@
           t.load = normalizeLoad(getEl("edit-task-load").value);
           if (day.schedule?.length) {
             const pending = day.tasks.filter((x) => !x.done);
-            const minStartMins = activeTab === "today" ? getNowCeiledMins(5) : undefined;
+            const minStartMins = activeTab === "today" ? getEffectiveAnchorForToday(day, false) : undefined;
             rebuildTimelineFromTasks(day, day.orderMode === "manual" ? pending : groupAndOrderBlocks(pending), true, { minStartMins });
           }
           editingTaskId = null;
@@ -972,7 +984,7 @@
         });
 
         getEl("clear-done-btn").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); d.tasks=d.tasks.filter((t)=>!t.done); scheduleSave(); render(); });
-        getEl("clear-day-btn").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); d.tasks=[]; d.schedule=[]; d.unplacedIds=[]; scheduleSave(); render(); });
+        getEl("clear-day-btn").addEventListener("click",()=>{ const d=ensureDayState(getActiveKey()); d.tasks=[]; d.schedule=[]; d.unplacedIds=[]; d.anchorStartMins=null; scheduleSave(); render(); });
 
         getEl("task-list").addEventListener("change",(e)=>{ if(!e.target.classList.contains("task-check"))return; const t=ensureDayState(getActiveKey()).tasks.find((x)=>x.id===e.target.closest(".task-item").dataset.id); if(t){t.done=e.target.checked; scheduleSave(); render();} });
         getEl("task-list").addEventListener("click",(e)=>{
